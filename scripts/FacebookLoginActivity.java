@@ -15,6 +15,7 @@ import com.facebook.CallbackManager;
 import com.facebook.FacebookCallback;
 import com.facebook.FacebookException;
 import com.facebook.login.LoginManager;
+import com.facebook.login.LoginBehavior;
 import com.facebook.login.LoginResult;
 
 import org.json.JSONObject;
@@ -49,13 +50,14 @@ public final class FacebookLoginActivity extends Activity {
                 exchangeToken(result.getAccessToken().getToken(), selectedRole);
             }
             @Override public void onCancel() { returnToWeb("facebook_cancel"); }
-            @Override public void onError(FacebookException error) { returnToWeb("facebook_login"); }
+            @Override public void onError(FacebookException error) { returnToWeb("facebook_native_unavailable"); }
         });
         if (state != null) return;
         try {
+            LoginManager.getInstance().setLoginBehavior(LoginBehavior.NATIVE_ONLY);
             LoginManager.getInstance().logInWithReadPermissions(this, Arrays.asList("public_profile", "email"));
         } catch (RuntimeException error) {
-            returnToWeb("facebook_login");
+            returnToWeb("facebook_native_unavailable");
         }
     }
 
@@ -126,6 +128,11 @@ public final class FacebookLoginActivity extends Activity {
     }
 
     private void returnToWeb(String code) {
+        if ("facebook_native_unavailable".equals(code)) {
+            String role = getIntent().getData() == null ? "login" : getIntent().getData().getQueryParameter("role");
+            openWeb(APP_ORIGIN + "/facebook-android.html?role=" + Uri.encode(role == null ? "login" : role));
+            return;
+        }
         String target = APP_ORIGIN + "/index.html?fb_error=" + Uri.encode(code)
                 + ("facebook_new_account".equals(code) ? "#choose" : "#login");
         openWeb(target);
