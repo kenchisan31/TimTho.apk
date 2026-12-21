@@ -1,0 +1,89 @@
+name: Build Android app (Tìm thợ)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Bubblewrap
+        run: npm install --global @bubblewrap/cli@1.28.1
+
+      - name: Configure Bubblewrap
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          mkdir -p ~/.bubblewrap
+          printf '{"jdkPath":"%s","androidSdkPath":"%s"}' "$JAVA_HOME" "$SDK" > ~/.bubblewrap/config.json
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Prepare project and signing key
+        id: key
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          mkdir -p twa
+          cp android-twa/twa-manifest.json twa/twa-manifest.json
+          cd twa
+          jq --argjson v "$GITHUB_RUN_NUMBER" '.appVersionCode=$v | .appVersion=("1.0." + ($v|tostring))' twa-manifest.json > t.json && mv t.json twa-manifest.json
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
+            echo "$KS_B64" | base64 -d > android.keystore
+            PASS="$KS_PASS"
+            echo "mode=saved" >> "$GITHUB_OUTPUT"
+          else
+            PASS="$(openssl rand -hex 16)"
+            echo "::add-mask::$PASS"
+            keytool -genkeypair -keystore android.keystore -alias android -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$PASS" -keypass "$PASS" -dname "CN=Tim Tho, OU=App, O=Tim Tho, C=VN"
+            echo "mode=temporary" >> "$GITHUB_OUTPUT"
+          fi
+          echo "BUBBLEWRAP_KEYSTORE_PASSWORD=$PASS" >> "$GITHUB_ENV"
+          echo "BUBBLEWRAP_KEY_PASSWORD=$PASS" >> "$GITHUB_ENV"
+          FP="$(keytool -list -v -keystore android.keystore -alias android -storepass "$PASS" | grep 'SHA256:' | head -1 | sed 's/.*SHA256: *//')"
+          echo "fingerprint=$FP" >> "$GITHUB_OUTPUT"
+
+      - name: Build APK and AAB
+        working-directory: twa
+        run: |
+          bubblewrap update --manifest=./twa-manifest.json --skipVersionUpgrade < <(yes)
+          bubblewrap build --manifest=./twa-manifest.json --skipPwaValidation < <(yes)
+
+      - name: Summary
+        run: |
+          {
+            echo "### Ứng dụng Android đã build xong"
+            echo ""
+            echo "Chữ ký SHA-256 (dán vào public/.well-known/assetlinks.json):"
+            echo ""
+            echo '```'
+            echo "${{ steps.key.outputs.fingerprint }}"
+            echo '```'
+            if [ "${{ steps.key.outputs.mode }}" = "temporary" ]; then
+              echo ""
+              echo "⚠️ **Đang dùng khóa tạm, chỉ để cài thử.**"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tim-tho-android
+          path: |
+            twa/app-release-signed.apk
+            twa/app-release-bundle.aab
+          if-no-files-found: error
