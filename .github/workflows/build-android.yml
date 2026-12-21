@@ -57,12 +57,18 @@ jobs:
           echo "BUBBLEWRAP_KEYSTORE_PASSWORD=$PASS" >> "$GITHUB_ENV"
           echo "BUBBLEWRAP_KEY_PASSWORD=$PASS" >> "$GITHUB_ENV"
           FP="$(keytool -list -v -keystore android.keystore -alias android -storepass "$PASS" | grep 'SHA256:' | head -1 | sed 's/.*SHA256: *//')"
+          KH="$(keytool -exportcert -keystore android.keystore -alias android -storepass "$PASS" | openssl sha1 -binary | openssl base64)"
           echo "fingerprint=$FP" >> "$GITHUB_OUTPUT"
+          echo "keyhash=$KH" >> "$GITHUB_OUTPUT"
 
       - name: Build APK and AAB
         working-directory: twa
+        env:
+          FACEBOOK_APP_ID: "2258045888464543"
+          FACEBOOK_CLIENT_TOKEN: ${{ secrets.FACEBOOK_CLIENT_TOKEN }}
         run: |
           bubblewrap update --manifest=./twa-manifest.json --skipVersionUpgrade < <(yes)
+          python3 ../scripts/integrate-facebook-android.py
           bubblewrap build --manifest=./twa-manifest.json --skipPwaValidation < <(yes)
 
       - name: Summary
@@ -75,9 +81,12 @@ jobs:
             echo '```'
             echo "${{ steps.key.outputs.fingerprint }}"
             echo '```'
+            echo "Facebook Android Key Hash (Meta → Facebook Login → Settings): ${{ steps.key.outputs.keyhash }}"
+            echo ""
             if [ "${{ steps.key.outputs.mode }}" = "temporary" ]; then
               echo ""
               echo "⚠️ **Chưa có khóa ký riêng.** Lần build này dùng khóa tạm, chỉ để cài thử."
+              echo "Facebook Key Hash sẽ đổi ở lần build sau nếu chưa lưu ANDROID_KEYSTORE_BASE64 và ANDROID_KEYSTORE_PASSWORD."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
