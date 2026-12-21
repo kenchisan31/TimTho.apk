@@ -1,5 +1,6 @@
 name: Build Android app (Tìm thợ)
 
+# Chạy thủ công: tab Actions → "Build Android app" → Run workflow.
 on:
   workflow_dispatch:
 
@@ -13,6 +14,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Kiểm tra trước khi build
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          [ -f android-twa/twa-manifest.json ] || fail "Không thấy android-twa/twa-manifest.json trong repo. Hãy đưa thư mục android-twa lên đúng thư mục gốc của repo."
+          grep -q "timtho.vercel.app" android-twa/twa-manifest.json || fail "android-twa/twa-manifest.json vẫn trỏ tên miền cũ. Hãy thay bằng file mới (host phải là timtho.vercel.app)."
+          for u in manifest.webmanifest icon-192.png icon-512.png icon-maskable-512.png; do
+            curl -fsS -o /dev/null "https://timtho.vercel.app/$u" || fail "Không tải được https://timtho.vercel.app/$u. Kiểm tra website đang chạy và có file này."
+          done
+          echo "Kiểm tra xong: file cấu hình và website đều ổn."
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -25,12 +36,16 @@ jobs:
       - name: Install Bubblewrap
         run: npm install --global @bubblewrap/cli@1.28.1
 
-      - name: Configure Bubblewrap
+      - name: Configure Bubblewrap (dùng JDK và Android SDK có sẵn trên máy chủ GitHub)
         run: |
           SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
           mkdir -p ~/.bubblewrap
           printf '{"jdkPath":"%s","androidSdkPath":"%s"}' "$JAVA_HOME" "$SDK" > ~/.bubblewrap/config.json
-          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          echo "Android SDK: $SDK"
+          ls "$SDK/build-tools" || true
+          if [ -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
+            timeout 90 bash -c 'yes | "$0" --licenses > /dev/null' "$SDK/cmdline-tools/latest/bin/sdkmanager" || true
+          fi
 
       - name: Prepare project and signing key
         id: key
@@ -41,6 +56,7 @@ jobs:
           mkdir -p twa
           cp android-twa/twa-manifest.json twa/twa-manifest.json
           cd twa
+          # Mỗi lần build tăng mã phiên bản (Google Play yêu cầu số này luôn tăng)
           jq --argjson v "$GITHUB_RUN_NUMBER" '.appVersionCode=$v | .appVersion=("1.0." + ($v|tostring))' twa-manifest.json > t.json && mv t.json twa-manifest.json
           if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
             echo "$KS_B64" | base64 -d > android.keystore
@@ -76,7 +92,7 @@ jobs:
             echo '```'
             if [ "${{ steps.key.outputs.mode }}" = "temporary" ]; then
               echo ""
-              echo "⚠️ **Đang dùng khóa tạm, chỉ để cài thử.**"
+              echo "⚠️ **Chưa có khóa ký riêng.** Lần build này dùng khóa tạm, CHỈ để cài thử. Mỗi lần chạy sẽ ra chữ ký khác. Hãy tạo khóa thật theo android-twa/README.md trước khi đưa lên Google Play."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
