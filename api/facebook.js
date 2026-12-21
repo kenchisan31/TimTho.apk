@@ -33,7 +33,7 @@ function sendRedirect(res, location, setCookies=[]) {
   res.end();
 }
 function loginError(origin, code, clear=true, extra=[]) {
-  const base = origin || "https://homeworker1.vercel.app";
+  const base = origin || "https://timtho-theta.vercel.app";
   const headers = clear ? [stateCookie("", base, 0), ...extra] : extra;
   const hash = code === "facebook_new_account" ? "#choose" : "#login";
   return { location: base + "/index.html?fb_error=" + escape(code) + hash, cookies: headers };
@@ -99,7 +99,7 @@ async function nativeLogin(req, res, origin) {
     const debug = await debugRes.json().catch(() => ({}));
     const data = debug.data || {};
     if (!debugRes.ok || !data.is_valid || String(data.app_id) !== String(process.env.FACEBOOK_APP_ID)
-      || !/^\d{3,40}$/.test(String(data.user_id || "")) || Number(data.expires_at || 0) * 1000 < Date.now()) {
+      || !/^\d{3,40}$/.test(String(data.user_id || "")) || (Number(data.expires_at || 0) > 0 && Number(data.expires_at) * 1000 < Date.now())) {
       return res.status(401).json({ error: "facebook_login" });
     }
 
