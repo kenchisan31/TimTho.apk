@@ -32,7 +32,7 @@ import java.util.concurrent.Executors;
 
 /** Native Facebook SDK bridge launched by the Tìm thợ TWA. */
 public final class FacebookLoginActivity extends Activity {
-    private static final String APP_ORIGIN = "https://timtho.vercel.app";
+    private static final String APP_ORIGIN = "https://timtho-theta.vercel.app";
     private CallbackManager callbackManager;
     private final ExecutorService network = Executors.newSingleThreadExecutor();
     private boolean finished;
