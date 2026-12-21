@@ -21,6 +21,13 @@ java_dir = root / "app/src/main/java/vn/timtho/app"
 if not manifest_path.is_file() or not gradle_path.is_file():
     sys.exit("Bubblewrap output is missing app/src/main/AndroidManifest.xml or app/build.gradle")
 manifest = manifest_path.read_text(encoding="utf-8")
+if "com.facebook.katana" not in manifest:
+    packages = '<package android:name="com.facebook.katana" /><package android:name="com.facebook.lite" />'
+    if "</queries>" in manifest:
+        manifest = manifest.replace("</queries>", packages + "</queries>", 1)
+    else:
+        manifest = manifest.replace("<application", "<queries>" + packages + "</queries>\n    <application", 1)
+    manifest_path.write_text(manifest, encoding="utf-8")
 gradle = gradle_path.read_text(encoding="utf-8")
 
 dependency = "implementation 'com.facebook.android:facebook-login:latest.release'"
