@@ -34,6 +34,14 @@ create table if not exists facebook_deletion_requests (
   completed_at bigint not null default 0
 );
 
+create table if not exists facebook_native_login_tickets (
+  ticket_hash text primary key,
+  user_id text not null references users(id) on delete cascade,
+  role_kept boolean not null default false,
+  expires_at bigint not null
+);
+create index if not exists idx_facebook_native_tickets_expiry on facebook_native_login_tickets (expires_at);
+
 create table if not exists workers (
   id bigint primary key,
   user_id text unique references users(id) on delete cascade,
