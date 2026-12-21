@@ -84,6 +84,91 @@ async function deletionStatus(req, res) {
   return res.status(200).send("<!doctype html><html lang=\"vi\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Yêu cầu xóa dữ liệu</title><body style=\"font:16px system-ui;max-width:640px;margin:50px auto;padding:20px;color:#29271f\"><h1>Yêu cầu xóa dữ liệu đã hoàn tất</h1><p>Tài khoản ThợViệt được liên kết với Facebook ID này và dữ liệu liên quan đã được xóa.</p><p>Mã xác nhận: <b>" + code + "</b></p></body></html>");
 }
 
+async function nativeLogin(req, res, origin) {
+  const body = facebookBody(req);
+  const token = String(body.access_token || "");
+  const requestedRole = validRole(body.role);
+  if (!token || token.length > 4096) return res.status(400).json({ error: "facebook_login" });
+  if (!requestedRole && body.role !== "login") return res.status(400).json({ error: "facebook_new_account" });
+
+  try {
+    const debugUrl = new URL("https://graph.facebook.com/" + GRAPH_VERSION + "/debug_token");
+    debugUrl.searchParams.set("input_token", token);
+    debugUrl.searchParams.set("access_token", process.env.FACEBOOK_APP_ID + "|" + process.env.FACEBOOK_APP_SECRET);
+    const debugRes = await fetch(debugUrl, { signal: AbortSignal.timeout(7000) });
+    const debug = await debugRes.json().catch(() => ({}));
+    const data = debug.data || {};
+    if (!debugRes.ok || !data.is_valid || String(data.app_id) !== String(process.env.FACEBOOK_APP_ID)
+      || !/^\d{3,40}$/.test(String(data.user_id || "")) || Number(data.expires_at || 0) * 1000 < Date.now()) {
+      return res.status(401).json({ error: "facebook_login" });
+    }
+
+    const meUrl = new URL("https://graph.facebook.com/" + GRAPH_VERSION + "/me");
+    meUrl.searchParams.set("fields", "id,name,email");
+    meUrl.searchParams.set("access_token", token);
+    const profileRes = await fetch(meUrl, { signal: AbortSignal.timeout(7000) });
+    const profile = await profileRes.json().catch(() => ({}));
+    if (!profileRes.ok || String(profile.id || "") !== String(data.user_id)) return res.status(401).json({ error: "facebook_login" });
+    const email = String(profile.email || "").trim().toLowerCase();
+    let user = (await db.query("select u.id,u.email,u.name,u.role,u.account_status from social_accounts s join users u on u.id=s.user_id where s.provider='facebook' and s.provider_user_id=$1", [String(profile.id)]))[0];
+    if (!user) {
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: "facebook_email" });
+      user = (await db.query("select id,email,name,role,account_status from users where lower(email)=$1", [email]))[0];
+      if (!user) {
+        if (!requestedRole) return res.status(409).json({ error: "facebook_new_account" });
+        const id = crypto.randomUUID();
+        const name = String(profile.name || email.split("@")[0]).trim().slice(0, 80);
+        try {
+          await db.query("insert into users (id,email,name,role,pw,created_at) values ($1,$2,$3,$4,$5,$6)", [id, email, name || "Tìm thợ", requestedRole, randomPasswordHash(), Date.now()]);
+        } catch (e) {
+          if (e?.code !== "23505") throw e;
+        }
+        user = (await db.query("select id,email,name,role,account_status from users where lower(email)=$1", [email]))[0];
+      }
+      if (!user) throw new Error("account");
+      await db.query("insert into social_accounts (provider,provider_user_id,user_id,created_at) values ('facebook',$1,$2,$3) on conflict (provider,provider_user_id) do nothing", [String(profile.id), user.id, Date.now()]);
+      user = (await db.query("select u.id,u.email,u.name,u.role,u.account_status from social_accounts s join users u on u.id=s.user_id where s.provider='facebook' and s.provider_user_id=$1", [String(profile.id)]))[0];
+    }
+    if (!user || user.account_status === "locked") return res.status(403).json({ error: "facebook_locked" });
+    if (!["tho", "biz", "sup"].includes(user.role)) throw new Error("account");
+
+    const ticket = crypto.randomBytes(32).toString("hex");
+    const roleKept = Boolean(requestedRole && requestedRole !== user.role);
+    const now = Date.now();
+    await db.query("delete from facebook_native_login_tickets where expires_at<$1", [now]);
+    await db.query("insert into facebook_native_login_tickets (ticket_hash,user_id,role_kept,expires_at) values ($1,$2,$3,$4)", [hash(ticket), user.id, roleKept, now + 2 * 60 * 1000]);
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(200).json({ ok: true, ticket });
+  } catch (e) {
+    console.error("Native Facebook login failed:", e?.message || "unknown");
+    return res.status(500).json({ error: "facebook_account" });
+  }
+}
+
+async function nativeComplete(req, res, origin, requestUrl) {
+  const ticket = requestUrl.searchParams.get("ticket") || "";
+  if (!/^[a-f0-9]{64}$/.test(ticket)) {
+    const err = loginError(origin, "facebook_state");
+    return sendRedirect(res, err.location, err.cookies);
+  }
+  const now = Date.now();
+  const row = (await db.query("delete from facebook_native_login_tickets where ticket_hash=$1 and expires_at>$2 returning user_id,role_kept", [hash(ticket), now]))[0];
+  if (!row) {
+    const err = loginError(origin, "facebook_state");
+    return sendRedirect(res, err.location, err.cookies);
+  }
+  const user = (await db.query("select role,account_status from users where id=$1", [row.user_id]))[0];
+  if (!user || user.account_status === "locked" || !["tho", "biz", "sup"].includes(user.role)) {
+    const err = loginError(origin, "facebook_account");
+    return sendRedirect(res, err.location, err.cookies);
+  }
+  const session = crypto.randomBytes(32).toString("hex");
+  await db.query("delete from sessions where expires_at<$1", [now]);
+  await db.query("insert into sessions (id,user_id,expires_at) values ($1,$2,$3)", [hash(session), row.user_id, now + 30 * 86400000]);
+  const suffix = row.role_kept ? "/index.html?role_kept=1" : destination(user.role);
+  return sendRedirect(res, origin + suffix, [sessionCookie(session, origin)]);
+}
+
 export default async function handler(req, res) {
   const origin = siteUrl();
   if (!origin || !process.env.FACEBOOK_APP_ID || !process.env.FACEBOOK_APP_SECRET) {
@@ -94,6 +179,8 @@ export default async function handler(req, res) {
   const action = requestUrl.searchParams.get("action");
   if (action === "deletion") return req.method === "POST" ? handleDeletion(req, res, origin) : res.status(405).end();
   if (action === "deletion_status") return req.method === "GET" ? deletionStatus(req, res) : res.status(405).end();
+  if (action === "native_login") return req.method === "POST" ? nativeLogin(req, res, origin) : res.status(405).end();
+  if (action === "native_complete") return req.method === "GET" ? nativeComplete(req, res, origin, requestUrl) : res.status(405).end();
   if (req.method !== "GET") return res.status(405).end();
   if (action === "start") {
     const requestedRole = requestUrl.searchParams.get("role");
