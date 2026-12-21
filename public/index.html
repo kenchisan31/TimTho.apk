@@ -50,7 +50,7 @@ const roleInfo={biz:{icon:"🏢",name:"Người thuê thợ",desc:"Tìm thợ d�
 function startFacebook(role,mode){
   const web=location.origin+"/api/facebook?action=start&mode="+encodeURIComponent(mode)+"&role="+encodeURIComponent(role);
   if(/Android/i.test(navigator.userAgent)&&/Chrome\//i.test(navigator.userAgent)){
-    location.href="intent://facebook-login?role="+encodeURIComponent(role)+"#Intent;scheme=timtho;package=vn.timtho.app;S.browser_fallback_url="+encodeURIComponent(web)+";end";
+    location.href="intent://facebook-login?role="+encodeURIComponent(role)+"#Intent;scheme=timtho;package=vn.timtho.app;S.browser_fallback_url="+encodeURIComponent(location.origin+"/facebook-android.html?role="+encodeURIComponent(role))+";end";
   }else location.href=web;
 }
 function vRoleChooser(emailSignup=false){
