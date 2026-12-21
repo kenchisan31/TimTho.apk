@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Tìm thợ – Dịch vụ 24/7 gần bạn</title><meta name="description" content="Tìm thợ dịch vụ 24/7 gần bạn theo công việc và vị trí; xem hồ sơ, nhắn tin và kết nối nhà phân phối vật liệu xây dựng."><meta property="og:site_name" content="Tìm thợ"><meta property="og:title" content="Tìm thợ – Dịch vụ 24/7 gần bạn"><meta property="og:description" content="Tìm thợ dịch vụ 24/7 gần bạn, xem hồ sơ, nhắn tin và kết nối nhà phân phối vật liệu."><meta property="og:type" content="website"><link rel="stylesheet" href="style.css"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<meta name="theme-color" content="#f1d987"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Tìm thợ"></head><body class="auth-entry">
+<header><div class="in nav" id="nav"></div></header><main class="in" id="app">
+<section aria-label="Giới thiệu Tìm thợ" style="max-width:900px;margin:24px auto">
+  <h1>Tìm thợ dịch vụ 24/7 gần bạn</h1>
+  <p>Tìm thợ xây dựng và dịch vụ tại nhà theo công việc, khu vực và vị trí. Thợ dịch vụ 24/7 quản lý hồ sơ, nhận thông báo và trao đổi trực tiếp với khách thuê.</p>
+  <h2>Tìm thợ dịch vụ gần bạn</h2>
+  <p>Thợ tạo hồ sơ dịch vụ, chọn công việc và bật vị trí hoạt động để khách thuê tìm người ở gần. Khách thuê chọn việc cần sửa, xem thợ quanh khu vực rồi nhắn tin trao đổi trực tiếp.</p>
+  <h2>Kết nối nhà phân phối vật liệu</h2>
+  <p>Cửa hàng và nhà phân phối có thể giới thiệu sản phẩm, khu vực phục vụ và thông tin liên hệ để tiếp cận các dự án xây dựng.</p>
+  <p><a href="#login">Đăng nhập hoặc tạo tài khoản</a></p>
+</section>
+</main>
+<script src="config.js"></script>
+<script src="data.js"></script>
+<script src="shared.js"></script>
+<script>
+const storeGet=(store,key)=>{try{return store.getItem(key)||""}catch{return""}},storeSet=(store,key,value)=>{try{store.setItem(key,value)}catch{}};
+let mode=location.hash==="#register"?"reg":"login",role=storeGet(sessionStorage,"tv_signup_role"),roleStage=location.hash==="#choose"||(!location.hash&&storeGet(localStorage,"tv_role_screen_seen")!=="1"),installPrompt=null;
+let pendingAuthMessage=new URLSearchParams(location.search).get("fb_error");
+const accountDeleted=new URLSearchParams(location.search).get("account_deleted")==="1";
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;const b=$("#install-app");if(b)b.hidden=false});
+addEventListener("appinstalled",()=>{installPrompt=null;const b=$("#install-app");if(b)b.hidden=true});
+const roleKept=new URLSearchParams(location.search).get("role_kept")==="1";
+
+/* Mở link từ quảng cáo trong ứng dụng Facebook/Instagram/Zalo: đưa sang Chrome (Android) hoặc Safari (iPhone). */
+const inAppBrowser=()=>/FBAN|FBAV|FB_IAB|FBIOS|Instagram|Messenger|Zalo/i.test(navigator.userAgent||"");
+const isAndroid=()=>/Android/i.test(navigator.userAgent||"");
+function externalUrl(){const u=new URL(location.href);return isAndroid()?"intent://"+u.host+u.pathname+u.search+"#Intent;scheme=https;package=com.android.chrome;end":u.href.replace(/^https:/,"x-safari-https:")}
+function showOpenBrowserTip(){
+  if(!inAppBrowser())return;
+  const name=isAndroid()?"Chrome":"Safari", url=externalUrl().replace(/"/g,"&quot;");
+  const tip=document.createElement("div");tip.id="open-browser";
+  tip.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:9999;background:#fffaf0;border-top:2px solid #f1d987;padding:12px 14px;font:14px/1.45 system-ui,sans-serif;color:#29271f;box-shadow:0 -4px 16px #0002";
+  tip.innerHTML='<b>Mở bằng '+name+' để đăng nhập</b><div style="margin:4px 0 8px">Bạn đang mở trong ứng dụng Facebook. Bấm nút dưới để mở trang trong '+name+'. Nếu không tự mở, bấm ⋯ rồi chọn “Mở trong '+name+'”.</div><a class="btn" href="'+url+'" style="display:inline-block;text-align:center;text-decoration:none">Mở trong '+name+'</a>';
+  document.body.appendChild(tip);
+  if(isAndroid())location.href=externalUrl();
+}
+/* Tài khoản Facebook này đã tồn tại với vai trò khác: vẫn vào tài khoản cũ nhưng báo rõ. */
+function vRoleKept(){
+  const info=roleInfo[S.role]||{name:""};
+  $("#nav").innerHTML='<span class="logo">🔧 Tìm thợ</span>';
+  $("#app").innerHTML=`<section class="role-onboarding"><div class="role-onboarding-brand">🔧 Tìm thợ</div><h1>Đã vào tài khoản hiện có</h1><p class="mu">Tài khoản Facebook này đã được tạo với vai trò <b>${info.name}</b>. Vai trò không đổi theo lựa chọn vừa rồi.</p><button class="role-onboarding-email" type="button" id="kept-go">Tiếp tục</button></section>`;
+  $("#kept-go").onclick=()=>location.replace(DEST[S.role]);
+}
+
+const roleInfo={biz:{icon:"🏢",name:"Người thuê thợ",desc:"Tìm thợ dịch vụ gần bạn"},tho:{icon:"🔧",name:"Thợ dịch vụ 24/7",desc:"Nhận việc, quản lý hồ sơ và vị trí"},sup:{icon:"🏪",name:"Nhà phân phối",desc:"Mở gian hàng, tìm thợ và trao đổi trực tiếp"}};
+function vRoleChooser(emailSignup=false){
+const options=Object.entries(roleInfo).map(([key,x])=>`<button type="button" class="role-onboarding-option" data-pick-role="${key}"><span class="role-onboarding-icon" aria-hidden="true">${x.icon}</span><span><b>${x.name}</b><small>${x.desc}</small></span><span class="role-onboarding-arrow" aria-hidden="true">›</span></button>`).join("");
+const err=pendingAuthMessage==="facebook_new_account"?"Đây là lần đầu tài khoản Facebook này đăng nhập. Chọn vai trò để tiếp tục.":accountDeleted?"Tài khoản đã xóa. Chọn vai trò để tạo tài khoản mới.":"";
+$("#app").innerHTML=`<section class="role-onboarding"><div class="role-onboarding-brand">🔧 Tìm thợ</div><span class="eyebrow">${emailSignup?"ĐĂNG KÝ BẰNG EMAIL":"BẮT ĐẦU SỬ DỤNG TÌM THỢ"}</span><h1>Chọn vai trò của bạn</h1><p class="mu">${emailSignup?"Chọn vai trò rồi điền thông tin để tạo tài khoản.":"Chọn một vai trò để tiếp tục bằng Facebook. Vai trò được khóa sau khi tạo tài khoản."}</p><div class="role-onboarding-list">${options}</div><div class="err" id="role-er" aria-live="polite">${err}</div>${emailSignup?'<button class="role-onboarding-login" type="button" id="email-back">← Quay lại chọn Facebook</button>':'<button class="role-onboarding-email" type="button" id="email-instead">Dùng email thay vì Facebook</button>'}<button class="role-onboarding-login" type="button" id="existing-login">Đã có tài khoản? Đăng nhập</button></section>`;
+document.querySelectorAll("[data-pick-role]").forEach(b=>b.onclick=()=>{role=b.dataset.pickRole;storeSet(sessionStorage,"tv_signup_role",role);storeSet(localStorage,"tv_role_screen_seen","1");roleStage=false;pendingAuthMessage="";if(emailSignup){mode="reg";history.replaceState(null,"",location.pathname+"#register");vAuth();return}location.href="/api/facebook?action=start&mode=reg&role="+encodeURIComponent(role)});
+const emailInstead=$("#email-instead");if(emailInstead)emailInstead.onclick=()=>vRoleChooser(true);const emailBack=$("#email-back");if(emailBack)emailBack.onclick=()=>vRoleChooser(false);
+$("#existing-login").onclick=()=>{storeSet(localStorage,"tv_role_screen_seen","1");roleStage=false;mode="login";pendingAuthMessage="";history.replaceState(null,"",location.pathname+"#login");vAuth()};
+}
+function vAuth(){
+const fbButton='<button class="fb-btn" id="fb-login" type="button" '+(mode==="reg"&&!role?'disabled':'')+'><b aria-hidden="true">f</b><span>Tiếp tục với Facebook</span></button>';
+const separator='<div class="fb-separator"><span>hoặc dùng email</span></div>';
+const privacy='<a class="fb-privacy" href="/privacy.html" target="_blank" rel="noopener">Chính sách quyền riêng tư</a>';
+const install='<button class="btn g" id="install-app" type="button" '+(installPrompt?'':'hidden')+'>📲 Cài ứng dụng Tìm thợ</button>';
+const chosen=roleInfo[role],roleBadge=chosen?`<div class="role-selected"><span>${chosen.icon} Đã chọn: <b>${chosen.name}</b></span><button type="button" id="change-role">Đổi vai trò</button></div>`:"";
+const loginFields=roleBadge+fbButton+separator+privacy+'<input id="em" type="email" placeholder="Email" autocomplete="username"><input id="pw" type="password" placeholder="Mật khẩu (từ 6 ký tự)" autocomplete="current-password"><button class="btn" id="go">Đăng nhập bằng email</button>'+install;
+const registerFields=roleBadge+fbButton+separator+privacy+'<input id="nm" placeholder="Họ tên / Tên doanh nghiệp" autocomplete="name"><input id="em" type="email" placeholder="Email" autocomplete="email"><input id="pw" type="password" placeholder="Mật khẩu (từ 6 ký tự)" autocomplete="new-password"><button class="btn" id="go">Tạo tài khoản</button>'+install;
+$("#app").innerHTML=`<div class="au"><div style="text-align:center;font-size:28px;font-weight:800;color:var(--ac)">🔧 Tìm thợ</div><p class="mu" style="text-align:center;margin-top:0">Kết nối khách thuê với thợ dịch vụ 24/7 và nhà phân phối vật liệu</p><div class="card"><div class="tabs"><button id="t1" class="${mode==="login"?"on":""}">Đăng nhập</button><button id="t2" class="${mode==="reg"?"on":""}">Đăng ký</button></div><div class="f">${mode==="reg"?registerFields:loginFields}</div><div class="err" id="er" aria-live="polite"></div></div><p class="mu" style="text-align:center;font-size:13px">Dữ liệu được lưu an toàn trên máy chủ.</p></div>`;
+$("#t1").onclick=()=>{mode="login";history.replaceState(null,"",location.pathname+"#login");vAuth()};$("#t2").onclick=()=>{if(!role){roleStage=true;history.replaceState(null,"",location.pathname+"#choose");vRoleChooser();return}mode="reg";history.replaceState(null,"",location.pathname+"#register");vAuth()};
+const changeRole=$("#change-role");if(changeRole)changeRole.onclick=()=>{roleStage=true;history.replaceState(null,"",location.pathname+"#choose");vRoleChooser(mode==="reg")};
+$("#fb-login").onclick=()=>{if(mode==="reg"&&!role){roleStage=true;vRoleChooser();return}const flowRole=mode==="reg"?role:"login";location.href="/api/facebook?action=start&mode="+encodeURIComponent(mode)+"&role="+encodeURIComponent(flowRole)};
+const go=async()=>{const em=$("#em").value.trim().toLowerCase(),pw=$("#pw").value,err=m=>$("#er").textContent=m,btn=$("#go");if(mode==="reg"&&!role)return err("Hãy chọn loại tài khoản trước.");if(!em.includes("@")||pw.length<6)return err("Nhập email hợp lệ và mật khẩu từ 6 ký tự.");const nm=mode==="reg"?$("#nm").value.trim():"";if(mode==="reg"&&!nm)return err("Vui lòng nhập tên.");btn.disabled=true;err("Đang xử lý…");try{if(mode==="reg"){const d=await authSignUp(em,pw,nm,role);if(!d.session){btn.disabled=false;mode="login";vAuth();$("#er").style.color="var(--mu)";$("#er").textContent="Đã tạo tài khoản. Hãy mở email để xác nhận rồi đăng nhập.";return}}else await authSignIn(em,pw);await boot();if(S&&DEST[S.role])location.href=DEST[S.role];else{btn.disabled=false;err("Không đọc được hồ sơ tài khoản. Hãy thử lại.")}}catch(e){btn.disabled=false;err(viErr(e))}};
+$("#go").onclick=go;$("#pw").onkeydown=e=>{if(e.key==="Enter")go()};const installBtn=$("#install-app");if(installBtn)installBtn.onclick=async()=>{if(!installPrompt)return;await installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;installBtn.hidden=true};
+ if(pendingAuthMessage&&pendingAuthMessage!=="facebook_new_account"){const messages={facebook_setup:"Facebook Login chưa được cấu hình trên máy chủ.",facebook_cancel:"Bạn đã hủy đăng nhập Facebook.",facebook_state:"Phiên đăng nhập Facebook hết hạn. Hãy thử lại.",facebook_email:"Facebook không trả về email. Hãy cấp quyền email rồi thử lại.",facebook_account:"Không thể tạo hoặc liên kết tài khoản Facebook.",facebook_locked:"Tài khoản đang bị tạm khóa.",facebook_login:"Không đăng nhập được bằng Facebook. Hãy thử lại."};$("#er").textContent=messages[pendingAuthMessage]||messages.facebook_login;pendingAuthMessage="";history.replaceState(null,"",location.pathname+(mode==="reg"?"#register":"#login"))}
+ }$("#nav").innerHTML='<span class="logo">🔧 Tìm thợ</span>';showOpenBrowserTip();
+boot().then(ok=>{if(!ok)return;if(S&&DEST[S.role]){if(roleKept)vRoleKept();else location.replace(DEST[S.role])}else if(roleStage||mode==="choose"||(mode==="reg"&&!role)||accountDeleted)vRoleChooser();else vAuth()});
+</script><script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));</script><script src="/notifications.js" defer></script></body></html>

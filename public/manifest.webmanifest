@@ -1,0 +1,53 @@
+{
+  "id": "/",
+  "name": "Tìm thợ – Kết nối ngành xây dựng",
+  "short_name": "Tìm thợ",
+  "description": "Kết nối thợ xây dựng, chủ dự án và nhà phân phối vật liệu.",
+  "lang": "vi",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fffaf0",
+  "theme_color": "#b18412",
+  "categories": ["business", "productivity"],
+  "shortcuts": [
+    {
+      "name": "Tìm thợ",
+      "short_name": "Tìm thợ",
+      "url": "/owner.html#tho",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Dành cho thợ",
+      "short_name": "Hồ sơ thợ",
+      "url": "/worker.html#viec",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Chợ vật liệu",
+      "short_name": "Chợ",
+      "url": "/owner.html#cho",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    }
+  ],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

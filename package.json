@@ -1,0 +1,20 @@
+{
+  "name": "thovet",
+  "version": "1.3.10",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "db:setup": "node scripts/db.mjs db/schema.sql",
+    "db:seed": "node scripts/db.mjs db/seed.sql",
+    "db:migrate:facebook": "node scripts/db.mjs db/migrate_facebook_login.sql",
+    "push:keys": "node scripts/generate-vapid.mjs",
+    "db:migrate:platform": "node scripts/db.mjs db/migrate_platform.sql"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.0",
+    "web-push": "^3.6.7"
+  }
+}

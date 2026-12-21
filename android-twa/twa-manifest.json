@@ -1,0 +1,56 @@
+{
+  "packageId": "vn.timtho.app",
+  "host": "timtho.vercel.app",
+  "name": "Tìm thợ – Dịch vụ 24/7",
+  "launcherName": "Tìm thợ",
+  "display": "standalone",
+  "themeColor": "#b18412",
+  "themeColorDark": "#b18412",
+  "navigationColor": "#fffaf0",
+  "navigationColorDark": "#fffaf0",
+  "navigationDividerColor": "#e8d9b5",
+  "navigationDividerColorDark": "#e8d9b5",
+  "backgroundColor": "#fffaf0",
+  "enableNotifications": true,
+  "enableSiteSettingsShortcut": true,
+  "startUrl": "/",
+  "iconUrl": "https://timtho.vercel.app/icon-512.png",
+  "maskableIconUrl": "https://timtho.vercel.app/icon-maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "android"
+  },
+  "appVersionCode": 1,
+  "appVersion": "1.0.0",
+  "shortcuts": [
+    {
+      "name": "Tìm thợ",
+      "shortName": "Tìm thợ",
+      "url": "/owner.html#tho",
+      "chosenIconUrl": "https://timtho.vercel.app/icon-192.png"
+    },
+    {
+      "name": "Dành cho thợ",
+      "shortName": "Hồ sơ thợ",
+      "url": "/worker.html#viec",
+      "chosenIconUrl": "https://timtho.vercel.app/icon-192.png"
+    },
+    {
+      "name": "Chợ vật liệu",
+      "shortName": "Chợ vật liệu",
+      "url": "/owner.html#cho",
+      "chosenIconUrl": "https://timtho.vercel.app/icon-192.png"
+    }
+  ],
+  "webManifestUrl": "https://timtho.vercel.app/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "minSdkVersion": 24,
+  "orientation": "default",
+  "fingerprints": [],
+  "fullScopeUrl": "https://timtho.vercel.app/",
+  "additionalTrustedOrigins": [],
+  "alphaDependencies": {
+    "enabled": false
+  }
+}
