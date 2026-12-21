@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "vn.timtho.app",
+      "sha256_cert_fingerprints": [
+        "8C:16:5C:CA:4A:8B:A9:49:F5:AC:E2:B0:10:40:EB:4F:92:CC:F7:56:F3:FF:3F:7F:5B:7D:39:A2:47:F7:5E:CD"
+      ]
+    }
+  }
+]
