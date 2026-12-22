@@ -1,12 +1,13 @@
 <!DOCTYPE html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>Tìm thợ – Dành cho khách hàng</title><link rel="stylesheet" href="style.css"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-180.png">
-<meta name="theme-color" content="#f1d987"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Tìm thợ"></head><body>
+<meta name="theme-color" content="#f1d987"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Tìm thợ"><link rel="stylesheet" href="service-picker.css"></head><body>
 <header><div class="in nav" id="nav"></div></header><main class="in" id="app"></main>
 <script src="config.js"></script>
 <script src="data.js"></script>
 <script src="shared.js"></script>
 <script src="service-catalog.js"></script>
+<script src="service-picker.js"></script>
 <script>
 let rating=5,rImg="";
 const serviceWorker=w=>(w.serviceModes||[]).includes("service_247"),workerBusy=w=>serviceWorker(w)?!!(w.busy||(w.active||[]).length||DB.jobs.some(j=>j.chosen===w.id&&!j.done)):!!w.busy;
@@ -16,11 +17,11 @@ let nearbyManualCity="";
 function showLocationHelp(host,group,msg,denied=false){const heading=$(".nearby-location-prompt h2"),copy=$(".nearby-location-prompt p");if(heading)heading.textContent=denied?"Quyền vị trí đang bị chặn":"Chưa lấy được vị trí điện thoại";if(copy)copy.textContent=msg;host.innerHTML='<div class="nearby-fallback"><section class="nearby-manual"><b>Hoặc tìm thợ thủ công theo tỉnh/thành</b><div class="cb" id="nearby-city-picker"></div><button class="btn" id="nearby-manual-search" type="button">Tìm thợ theo khu vực</button><div id="nearby-manual-msg" class="mu" aria-live="polite"></div></section><hr><b>Muốn tìm theo khoảng cách?</b><ol><li>Bật Vị trí/GPS trên điện thoại.</li><li>Cho phép trang Tìm thợ truy cập vị trí trong cài đặt trình duyệt.</li><li>Bấm thử lại định vị.</li></ol><button class="btn g" id="nearby-location-retry">Thử lại định vị</button></div>';comboInit("nearby-city-picker",PROV.map(p=>p[0]),nearbyManualCity,"Chọn tỉnh/thành",v=>{nearbyManualCity=v},provAlias);$("#nearby-manual-search").onclick=()=>{if(!cityOk(nearbyManualCity)){$("#nearby-manual-msg").textContent="Hãy chọn tỉnh/thành trong danh sách.";return}findNearbyService(group,nearbyManualCity)};$("#nearby-location-retry").onclick=()=>findNearbyService(group)}
 let serviceQuery="";
 function vService(){
- const groups=SERVICE_CATALOG.map(g=>{const tasks=g.sections.flatMap(section=>section.tasks.map(([name,icon,quick])=>({name,icon,quick,section:section.name})));return '<section class="service-major-group"><h2><span></span>'+g.icon+' '+esc(g.name)+'</h2><div class="service-subtask-grid">'+tasks.map(t=>'<button type="button" class="service-subtask" data-service-group="'+esc(g.name)+'" data-service-task="'+esc(t.name)+'" data-service-search="'+esc((g.name+' '+t.section+' '+t.name).toLocaleLowerCase("vi"))+'"><span class="service-subtask-icon">'+t.icon+'</span><span class="service-subtask-name">'+esc(t.name)+'</span>'+(t.quick?'<i class="service-quick-tag">Nhanh</i>':'')+'</button>').join('')+'</div></section>'}).join('');
- $("#app").innerHTML='<section class="service-task-page"><div class="service-brand"><span class="eyebrow">THỢVIỆT · DỊCH VỤ 24/7</span><h1>Dịch vụ phổ biến</h1><p>Chọn công việc cần làm để tìm thợ phù hợp.</p></div><label class="service-search">⌕ <input id="service-task-search" type="search" placeholder="Nhập tên dịch vụ cần tìm" value="'+esc(serviceQuery)+'"></label><div class="service-subcategory-list">'+groups+'<p class="service-empty" id="service-empty" hidden>Không tìm thấy dịch vụ phù hợp.</p></div></section>';
- const filter=()=>{const q=serviceQuery.trim().toLocaleLowerCase("vi");let count=0;document.querySelectorAll("[data-service-search]").forEach(b=>{const show=!q||b.dataset.serviceSearch.includes(q);b.hidden=!show;if(show)count++});document.querySelectorAll(".service-major-group").forEach(g=>{g.hidden=!g.querySelector("[data-service-search]:not([hidden])")});$("#service-empty").hidden=count>0};
- $("#service-task-search").oninput=e=>{serviceQuery=e.target.value;filter()};filter();
- document.querySelectorAll("[data-service-task]").forEach(b=>b.onclick=()=>openServiceNearby(b.dataset.serviceGroup,b.dataset.serviceTask));
+  renderServicePicker({
+    root: $("#app"), catalog: SERVICE_CATALOG, query: serviceQuery,
+    onQuery: value => { serviceQuery = value; },
+    onSelect: openServiceNearby
+  });
 }
 /* ---------- Tìm thợ dịch vụ 24/7 gần bạn ---------- */
 let skipNearbyRouteOnce=false,nearbyGroup="",nearbyTask="";
