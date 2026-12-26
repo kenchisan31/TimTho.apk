@@ -84,7 +84,7 @@ const cv=$(".cv");$("#service-group-select").value=serviceGroup;const drawServic
   $("#service-task-summary").textContent=chosen.length?'Đã chọn '+chosen.length+' việc: '+chosen.join(', '):'Mở từng nhóm để chọn các việc bạn nhận.';
 };drawServiceTasks();$("#service-group-select").onchange=e=>{serviceGroup=e.target.value;drawServiceTasks()};
 const locationStatus=()=>{const el=$("#service-base-status");if(!el)return;const city=$("#a3")?.value||"";if(serviceLat!==null&&serviceLng!==null){const la=Number(serviceLat).toFixed(5),lo=Number(serviceLng).toFixed(5);el.innerHTML=(city?"Đã lưu vị trí hoạt động tại "+esc(city)+" · ":"Đã lưu tọa độ · ")+"<a href=\"https://www.google.com/maps?q="+la+","+lo+"\" target=\"_blank\" rel=\"noopener\">Xem trên bản đồ</a>"}else el.textContent="Chưa chia sẻ vị trí; khách vẫn có thể tìm thủ công theo tỉnh/thành."};locationStatus();
-cv.addEventListener("input",e=>{const t=e.target.dataset;if(t.k)D2[t.k][+t.i][t.f]=e.target.value});$("#service-base-location").onclick=()=>{
+cv.addEventListener("input",e=>{const t=e.target.dataset;if(t.k)D2[t.k][+t.i][t.f]=e.target.value});const requestWorkerLocation=()=>{
   const status=$("#service-base-status"),button=$("#service-base-location"),cityInput=$("#a3");
   if(!navigator.geolocation){showNoticeBox("Chưa bật vị trí","Bạn có thể chọn tỉnh/thành thủ công.");return}
   button.disabled=true;$("#sb").disabled=true;status.textContent="Đang lấy vị trí hiện tại…";
@@ -110,7 +110,7 @@ cv.addEventListener("input",e=>{const t=e.target.dataset;if(t.k)D2[t.k][+t.i][t.
     button.disabled=false;$("#sb").disabled=false;status.textContent=e.code===1?"Quyền vị trí đang bị chặn.":"Không lấy được vị trí.";
     showLocationSettingsHelp(()=>button.click(),e.code===1);
   },{enableHighAccuracy:true,timeout:15000,maximumAge:30000});
-};cv.addEventListener("click",e=>{const control=e.target.closest("[data-add],[data-del],[data-service-task]");if(!control)return;const t=control.dataset;if(t.serviceTask){serviceTaskSet.has(t.serviceTask)?serviceTaskSet.delete(t.serviceTask):serviceTaskSet.add(t.serviceTask);drawServiceTasks()}else if(t.add){D2[t.add].push({});$("#s-"+t.add).innerHTML=ents(t.add)}else if(t.del){const[k,i]=t.del.split(":");D2[k].splice(+i,1);$("#s-"+k).innerHTML=ents(k)}});
+};$("#service-base-location").onclick=()=>{if(!launchAndroidLocationSettings(requestWorkerLocation))requestWorkerLocation()};cv.addEventListener("click",e=>{const control=e.target.closest("[data-add],[data-del],[data-service-task]");if(!control)return;const t=control.dataset;if(t.serviceTask){serviceTaskSet.has(t.serviceTask)?serviceTaskSet.delete(t.serviceTask):serviceTaskSet.add(t.serviceTask);drawServiceTasks()}else if(t.add){D2[t.add].push({});$("#s-"+t.add).innerHTML=ents(t.add)}else if(t.del){const[k,i]=t.del.split(":");D2[k].splice(+i,1);$("#s-"+k).innerHTML=ents(k)}});
 $("#ph").onchange=e=>rd(e.target.files[0],d=>shrinkPortrait(d,480,600,p=>{photo=p;$("#pvw").innerHTML=pho()}));
 if($("#cc"))$("#cc").onclick=()=>{edit=false;vShop()};
 $("#sb").onclick=()=>{const v=i=>$("#"+i).value.trim(),city=normCity(v("a3")),rate=moneyVal("a4"),neg=$("#neg").checked,err=t=>{$("#er").textContent=t;$("#er").scrollIntoView({block:"center",behavior:"smooth"})};
