@@ -25,13 +25,13 @@ function vService(){
 }
 /* ---------- Tìm thợ dịch vụ 24/7 gần bạn ---------- */
 let skipNearbyRouteOnce=false,nearbyGroup="",nearbyTask="";
-function openServiceNearby(group,task){nearbyGroup=group||"";nearbyTask=task||"";try{sessionStorage.setItem("tv_nearby",JSON.stringify({g:nearbyGroup,t:nearbyTask}))}catch{}location.hash="tho-gan"}
+function openServiceNearby(group,task){nearbyGroup=group||"";nearbyTask=task||"";try{sessionStorage.setItem("tv_nearby",JSON.stringify({g:nearbyGroup,t:nearbyTask}))}catch{}location.hash="tho-gan";launchAndroidLocationSettings(()=>{if(location.hash==="#tho-gan"&&$("#nearby-results"))findNearbyService(group)})}
 function vNearby(){
  if(!nearbyGroup){try{const o=JSON.parse(sessionStorage.getItem("tv_nearby")||"{}");nearbyGroup=o.g||"";nearbyTask=o.t||""}catch{}}
  if(!nearbyGroup){location.hash="tho-dich-vu";return}
  const g=nearbyGroup,t=nearbyTask;
  $("#app").innerHTML=`<section class="service-nearby-page"><button type="button" class="hire-back" onclick="location.hash='tho'">← <span>Chọn lại dịch vụ</span></button><div class="nearby-selected"><span>Dịch vụ cần tìm</span><b>${esc(t||g)}</b><small>${esc(g)}</small></div><div class="nearby-location-prompt"><h2>Đang lấy vị trí của bạn…</h2><p class="mu">Hãy cho phép trình duyệt truy cập vị trí để tìm thợ trong bán kính 50 km.</p></div><div id="nearby-results"></div></section>`;
- findNearbyService(g)}
+ if(!locationSettingsPending())findNearbyService(g)}
 async function findNearbyService(group,manualCity=""){
  const host=$("#nearby-results");if(!host)return;
  const heading=$(".nearby-location-prompt h2"),copy=$(".nearby-location-prompt p");
