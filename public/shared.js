@@ -273,3 +273,38 @@ function showLocationSettingsHelp(retry,denied=false){
   dialog.addEventListener("close",()=>dialog.remove(),{once:true});
   document.body.append(dialog);dialog.showModal();
 }
+
+
+// Called from a user tap. Keep the page and its unsaved form alive while Android
+// shows the system settings resolution.
+let androidLocationPending=false;
+function locationSettingsPending(){return androidLocationPending}
+function launchAndroidLocationSettings(onReturn){
+  const android=/Android/i.test(navigator.userAgent);
+  const app=android&&(window.matchMedia("(display-mode: standalone)").matches||
+    window.matchMedia("(display-mode: fullscreen)").matches||document.referrer.startsWith("android-app://vn.timtho.app"));
+  if(!app||androidLocationPending)return false;
+  androidLocationPending=true;
+  let timer=0,departed=false,finished=false;
+  const cleanup=()=>{
+    clearTimeout(timer);window.removeEventListener("blur",leave);window.removeEventListener("focus",schedule);
+    document.removeEventListener("visibilitychange",visibility);
+  };
+  const resume=()=>{
+    if(finished||document.visibilityState==="hidden"||!document.hasFocus())return;
+    finished=true;cleanup();androidLocationPending=false;
+    if(typeof onReturn==="function")onReturn();
+  };
+  function schedule(){clearTimeout(timer);timer=setTimeout(resume,700)}
+  function leave(){departed=true;clearTimeout(timer)}
+  function visibility(){if(document.visibilityState==="hidden")leave();else schedule()}
+  window.addEventListener("blur",leave);window.addEventListener("focus",schedule);
+  document.addEventListener("visibilitychange",visibility);
+  // Settings can already be enabled, in which case the native activity exits
+  // without showing a dialog or changing page visibility.
+  timer=setTimeout(()=>{if(!departed)resume()},2500);
+  const fallback=encodeURIComponent(location.origin+"/location-help.html");
+  try{location.href="intent://location-settings#Intent;scheme=timtho;package=vn.timtho.app;S.browser_fallback_url="+fallback+";end"}
+  catch(e){cleanup();androidLocationPending=false;return false}
+  return true;
+}
