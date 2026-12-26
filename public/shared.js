@@ -249,3 +249,27 @@ $("#pws").onclick=async()=>{const m=$("#pwm"),o=$("#pw0").value,p=$("#pw1").valu
 if(!o){m.textContent="Nhập mật khẩu hiện tại.";return}if(p.length<6){m.textContent="Mật khẩu mới cần từ 6 ký tự.";return}if(p!==p2){m.textContent="Hai mật khẩu mới chưa giống nhau.";return}
 $("#pws").disabled=true;m.style.color="var(--mu)";m.textContent="Đang lưu…";
 try{await api("password_change",{old:o,pw:p});m.style.color="#2a9d4a";m.textContent="✅ Đã đổi mật khẩu. Các thiết bị khác sẽ cần đăng nhập lại.";["#pw0","#pw1","#pw2"].forEach(i=>$(i).value="")}catch(er){m.style.color="#d33";m.textContent=viErr(er)}$("#pws").disabled=false}}
+
+
+// Android can show the system location-settings confirmation only through the APK.
+function showLocationSettingsHelp(retry,denied=false){
+  const dialog=document.createElement("dialog");
+  dialog.style.cssText="width:min(420px,calc(100% - 28px));box-sizing:border-box;border:1px solid #e2d8bf;border-radius:18px;padding:22px;background:var(--card,#fff);color:var(--tx,#29271f);box-shadow:0 12px 45px #0004";
+  dialog.setAttribute("aria-label","Bật vị trí");
+  dialog.innerHTML='<h2 style="margin:0 0 10px">Bật vị trí</h2><p>Điện thoại có thể đang tắt vị trí hoặc trang chưa được cấp quyền. Hãy bật Vị trí và cho phép truy cập khi được hỏi.</p><div data-location-action></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button type="button" class="btn" data-retry>Thử lại</button><button type="button" class="btn g" data-close>Đóng</button></div>';
+  const action=dialog.querySelector("[data-location-action]");
+  const android=/Android/i.test(navigator.userAgent);
+  const installed=android&&(window.matchMedia("(display-mode: standalone)").matches||window.matchMedia("(display-mode: fullscreen)").matches||document.referrer.startsWith("android-app://vn.timtho.app"));
+  if(installed){
+    const link=document.createElement("a");link.className="btn";link.textContent="Mở hộp bật vị trí";
+    const fallback=encodeURIComponent(location.origin+"/location-help.html");
+    link.href="intent://location-settings#Intent;scheme=timtho;package=vn.timtho.app;S.browser_fallback_url="+fallback+";end";
+    action.append(link);
+  }else{
+    action.textContent="Mở cài đặt nhanh của điện thoại để bật Vị trí, rồi kiểm tra quyền vị trí của trang trong trình duyệt.";
+  }
+  dialog.querySelector("[data-close]").onclick=()=>dialog.close();
+  dialog.querySelector("[data-retry]").onclick=()=>{dialog.close();if(typeof retry==="function")retry()};
+  dialog.addEventListener("close",()=>dialog.remove(),{once:true});
+  document.body.append(dialog);dialog.showModal();
+}
