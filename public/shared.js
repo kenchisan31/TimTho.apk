@@ -258,53 +258,9 @@ function showLocationSettingsHelp(retry,denied=false){
   dialog.setAttribute("aria-label","Bật vị trí");
   dialog.innerHTML='<h2 style="margin:0 0 10px">Bật vị trí</h2><p>Điện thoại có thể đang tắt vị trí hoặc trang chưa được cấp quyền. Hãy bật Vị trí và cho phép truy cập khi được hỏi.</p><div data-location-action></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button type="button" class="btn" data-retry>Thử lại</button><button type="button" class="btn g" data-close>Đóng</button></div>';
   const action=dialog.querySelector("[data-location-action]");
-  const android=/Android/i.test(navigator.userAgent);
-  const installed=android&&(window.matchMedia("(display-mode: standalone)").matches||window.matchMedia("(display-mode: fullscreen)").matches||document.referrer.startsWith("android-app://vn.timtho.app"));
-  if(installed){
-    const link=document.createElement("a");link.className="btn";link.textContent="Mở hộp bật vị trí";
-    const fallback=encodeURIComponent(location.origin+"/location-help.html");
-    link.href="intent://location-settings#Intent;scheme=timtho;package=vn.timtho.app;S.browser_fallback_url="+fallback+";end";
-    action.append(link);
-  }else{
-    action.textContent="Mở cài đặt nhanh của điện thoại để bật Vị trí, rồi kiểm tra quyền vị trí của trang trong trình duyệt.";
-  }
+  action.textContent="Kiểm tra quyền vị trí của trang trong cài đặt trình duyệt và bật Vị trí trên điện thoại.";
   dialog.querySelector("[data-close]").onclick=()=>dialog.close();
   dialog.querySelector("[data-retry]").onclick=()=>{dialog.close();if(typeof retry==="function")retry()};
   dialog.addEventListener("close",()=>dialog.remove(),{once:true});
   document.body.append(dialog);dialog.showModal();
-}
-
-
-// Called from a user tap. Keep the page and its unsaved form alive while Android
-// shows the system settings resolution.
-let androidLocationPending=false;
-function locationSettingsPending(){return androidLocationPending}
-function launchAndroidLocationSettings(onReturn){
-  const android=/Android/i.test(navigator.userAgent);
-  const app=android&&(window.matchMedia("(display-mode: standalone)").matches||
-    window.matchMedia("(display-mode: fullscreen)").matches||document.referrer.startsWith("android-app://vn.timtho.app"));
-  if(!app||androidLocationPending)return false;
-  androidLocationPending=true;
-  let timer=0,departed=false,finished=false;
-  const cleanup=()=>{
-    clearTimeout(timer);window.removeEventListener("blur",leave);window.removeEventListener("focus",schedule);
-    document.removeEventListener("visibilitychange",visibility);
-  };
-  const resume=()=>{
-    if(finished||document.visibilityState==="hidden"||!document.hasFocus())return;
-    finished=true;cleanup();androidLocationPending=false;
-    if(typeof onReturn==="function")onReturn();
-  };
-  function schedule(){clearTimeout(timer);timer=setTimeout(resume,700)}
-  function leave(){departed=true;clearTimeout(timer)}
-  function visibility(){if(document.visibilityState==="hidden")leave();else schedule()}
-  window.addEventListener("blur",leave);window.addEventListener("focus",schedule);
-  document.addEventListener("visibilitychange",visibility);
-  // Settings can already be enabled, in which case the native activity exits
-  // without showing a dialog or changing page visibility.
-  timer=setTimeout(()=>{if(!departed)resume()},2500);
-  const fallback=encodeURIComponent(location.origin+"/location-help.html");
-  try{location.href="intent://location-settings#Intent;scheme=timtho;package=vn.timtho.app;S.browser_fallback_url="+fallback+";end"}
-  catch(e){cleanup();androidLocationPending=false;return false}
-  return true;
 }
