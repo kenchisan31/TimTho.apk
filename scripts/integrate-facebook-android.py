@@ -37,6 +37,13 @@ if dependency not in gradle:
         sys.exit("Could not add Facebook Login SDK to generated app/build.gradle")
     gradle_path.write_text(gradle, encoding="utf-8")
 
+location_dependency = "implementation 'com.google.android.gms:play-services-location:21.4.0'"
+if location_dependency not in gradle:
+    gradle, count = re.subn(r"(dependencies\s*\{)", r"\1\n    " + location_dependency, gradle, count=1)
+    if count != 1:
+        sys.exit("Could not add location settings SDK to app/build.gradle")
+    gradle_path.write_text(gradle, encoding="utf-8")
+
 values_dir.mkdir(parents=True, exist_ok=True)
 (values_dir / "facebook.xml").write_text(
     "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n"
@@ -52,6 +59,14 @@ facebook_components = '''
         <meta-data android:name="com.facebook.sdk.ClientToken" android:value="@string/facebook_client_token" />
         <meta-data android:name="com.facebook.sdk.AutoLogAppEventsEnabled" android:value="false" />
         <meta-data android:name="com.facebook.sdk.AdvertiserIDCollectionEnabled" android:value="false" />
+        <activity android:name="vn.timtho.app.LocationSettingsActivity" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="timtho" android:host="location-settings" />
+            </intent-filter>
+        </activity>
         <activity android:name="com.facebook.FacebookActivity" android:configChanges="keyboard|keyboardHidden|screenLayout|screenSize|orientation" android:label="@string/launcherName" />
         <activity android:name="com.facebook.CustomTabActivity" android:exported="true">
             <intent-filter>
@@ -81,4 +96,6 @@ if "vn.timtho.app.FacebookLoginActivity" not in manifest:
 java_dir.mkdir(parents=True, exist_ok=True)
 source = Path(__file__).with_name("FacebookLoginActivity.java").read_text(encoding="utf-8")
 (java_dir / "FacebookLoginActivity.java").write_text(source, encoding="utf-8")
-print("Facebook Login SDK and native callback activity integrated.")
+location_source = Path(__file__).with_name("LocationSettingsActivity.java").read_text(encoding="utf-8")
+(java_dir / "LocationSettingsActivity.java").write_text(location_source, encoding="utf-8")
+print("Facebook Login and location settings activities integrated.")
