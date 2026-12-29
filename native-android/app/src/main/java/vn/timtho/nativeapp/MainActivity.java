@@ -243,6 +243,7 @@ public class MainActivity extends Activity {
         accountRow(activity,"♧","Thông báo","Tin nhắn và yêu cầu thuê",this::notifications,false);
         LinearLayout security=accountSection("Tài khoản và bảo mật");
         accountRow(security,"◇","Đổi mật khẩu","",this::changePassword,false);
+        accountRow(security,"ⓘ","Chính sách quyền riêng tư","",()->openPrivacy(),false);
         LinearLayout session=accountSection("Phiên đăng nhập");
         accountRow(session,"→","Đăng xuất","",()->request("logout",obj(),r->{api.clear();me=null;data=obj();auth(false,null);},null),false);
         accountRow(session,"×","Xóa tài khoản","",()->new AlertDialog.Builder(this)
@@ -250,6 +251,11 @@ public class MainActivity extends Activity {
             .setNegativeButton("Hủy",null).setPositiveButton("Xóa",(d,n)->request("delete_account",obj(),r->{
                 api.clear();me=null;data=obj();auth(false,null);
             },null)).show(),true);
+    }
+    private void openPrivacy(){
+        try{
+            startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(BuildConfig.API_BASE+"/privacy.html")));
+        }catch(Exception e){notice("Không mở được chính sách quyền riêng tư.");}
     }
     private void changePassword(){
         LinearLayout form=column();form.setPadding(dp(18),0,dp(18),dp(12));
