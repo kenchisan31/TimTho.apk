@@ -405,7 +405,7 @@ public class MainActivity extends Activity {
             .addOnFailureListener(this,e->{
                 if(e instanceof ResolvableApiException){
                     try{((ResolvableApiException)e).startResolutionForResult(this,42);return;}
-                    catch(IntentSenderException ignored){}
+                    catch(android.content.IntentSender.SendIntentException ignored){}
                 }
                 try{startActivityForResult(new Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS),43);}
                 catch(RuntimeException unavailable){failLocation();}
