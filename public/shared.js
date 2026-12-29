@@ -234,13 +234,36 @@ ${w.bio?`<p class="sb">${esc(w.bio)}</p>`:""}${ph.length?`<div class="gal" style
 <div class="sl shop-contact"><div><b>Địa chỉ:</b> ${esc(jAddr(w))}${w.addr?` <a href="${esc(mapUrl(w))}" target="_blank" rel="noopener">(Xem bản đồ)</a>`:""}</div><div><b>Điện thoại:</b> ${w.phone?`<a href="${esc(telHref(w.phone))}">${esc(w.phone)}</a>`:"—"}</div></div>${o.act||""}</div>`};
 
 /* ---------- TRANG CÁ NHÂN / TÀI KHOẢN (bấm vào ảnh ở góc phải trên cùng) ---------- */
-function vAccount(){const biz=S.role==="biz",a=myAvatar(),rl={biz:"Chủ doanh nghiệp / Người thuê",tho:"Thợ dịch vụ 24/7",sup:"Nhà phân phối"}[S.role]||"",me=myShop(),convs=myConvs().length,workCount=biz?DB.workers.filter(w=>(w.serviceModes||[]).includes("service_247")).length:(S.role==="tho"||S.role==="sup")?(me?.active||[]).length:DB.jobs.filter(j=>!j.chosen).length,profileHref=biz?"#tho":"#gianhang",profileLabel=biz?"Tìm thợ dịch vụ 24/7":S.role==="sup"?"Quản lý gian hàng":"Cập nhật hồ sơ và vị trí",activityHref=biz||S.role==="sup"?"#tho":"#gianhang",activityLabel=biz?"Tìm thợ gần bạn":S.role==="sup"?"Tìm thợ dịch vụ":"Hồ sơ và vị trí",workLabel=biz?"Hồ sơ thợ dịch vụ":S.role==="sup"?"Đơn thuê thợ":"Đơn đang nhận";
-$("#app").innerHTML=`<div class="acc account-app"><h1>Cá nhân</h1>
-<section class="account-hero"><div class="acch">${biz?'<label class="avu" title="Đổi logo công ty">':'<div class="avu">'}<span id="acav" style="display:contents">${a?`<img src="${esc(a)}" alt="">`:ini(S.name)}</span>${biz?'<input type="file" accept="image/*" id="lgo" hidden></label>':"</div>"}<div class="account-identity"><h2>${esc(S.name)}</h2><span class="account-role">${rl}</span><p>${biz?"Tìm thợ dịch vụ 24/7 gần bạn và trao đổi trực tiếp.":S.role==="tho"?"Cập nhật vị trí hoạt động và hồ sơ; chờ tin nhắn, thông báo từ khách thuê.":"Quản lý gian hàng, tìm thợ và mua vật liệu như một khách hàng."}</p>${biz?'<small>Chạm vào logo để cập nhật hình doanh nghiệp.</small>':S.role==="sup"?'<a href="#gianhang">Cập nhật thông tin gian hàng →</a>':'<a href="#gianhang">Cập nhật ảnh, công việc và vị trí hồ sơ →</a>'}<div id="lgm" aria-live="polite"></div></div></div>
-<div class="account-metrics"><div><b>${convs}</b><span>Cuộc trò chuyện</span></div><div><b>${workCount}</b><span>${workLabel}</span></div></div></section>
-<h2 class="account-heading">Thông tin người dùng</h2><div class="acl account-list"><div class="arow"><span>👤 Tên hiển thị</span><b>${esc(S.name)}</b></div><div class="arow"><span>🧭 Loại tài khoản</span><b>${rl}</b></div><a class="arow" href="${profileHref}"><span>🪪 ${profileLabel}</span><span>›</span></a></div>
-<h2 class="account-heading">Hoạt động</h2><div class="acl account-list"><a class="arow" href="${activityHref}"><span>${biz?"🔍":"📍"} ${activityLabel}</span><span>›</span></a><button class="arow account-row-button" type="button" onclick="chatToggle()"><span>💬 Tin nhắn</span><span>${convs} cuộc trò chuyện　›</span></button><div class="arow"><span>🔔 Thông báo tin nhắn và yêu cầu thuê</span><span class="tag">Mở chuông phía trên</span></div></div>
-<h2 class="account-heading">Tài khoản và bảo mật</h2><div class="acl account-list"><button class="arow account-row-button" id="pwr" type="button"><span>🔒 Đổi mật khẩu</span><span>›</span></button><div class="f account-password" id="pwf" hidden><input id="pw0" type="password" placeholder="Mật khẩu hiện tại" autocomplete="current-password"><input id="pw1" type="password" placeholder="Mật khẩu mới (từ 6 ký tự)" autocomplete="new-password"><input id="pw2" type="password" placeholder="Nhập lại mật khẩu mới" autocomplete="new-password"><div><button class="btn" id="pws">Lưu mật khẩu</button></div><div id="pwm" aria-live="polite"></div></div><button class="arow account-row-button red" id="lgt" type="button"><span>🚪 Đăng xuất</span><span>›</span></button><button class="arow account-row-button red" id="delacct" type="button"><span>🗑️ Xóa tài khoản</span><span>›</span></button></div></div>`;
+function vAccount(){
+const biz=S.role==="biz",a=myAvatar(),role={biz:"Người thuê thợ",tho:"Thợ dịch vụ 24/7",sup:"Nhà phân phối"}[S.role]||"",
+convs=myConvs().length,workCount=biz?DB.workers.filter(w=>(w.serviceModes||[]).includes("service_247")).length:(myShop()?.active||[]).length;
+const icons={
+ user:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>',
+ badge:'<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.6-2.5 5.4-2.5 6 0m3-6h3m-3 4h3"/>',
+ search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
+ chat:'<path d="M20 11a8 8 0 0 1-8 8H7l-4 3V11a8 8 0 0 1 17 0Z"/><path d="M8 11h.1m3.9 0h.1m3.9 0h.1"/>',
+ bell:'<path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-9 12h6"/>',
+ lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>',
+ exit:'<path d="M10 4H5v16h5m5-12 4 4-4 4m-6-4h10"/>',
+ trash:'<path d="M4 7h16M9 7V4h6v3m-9 0 1 14h10l1-14m-8 4v6m4-6v6"/>',
+ pin:'<path d="M19 9c0 5-7 12-7 12S5 14 5 9a7 7 0 1 1 14 0Z"/><circle cx="12" cy="9" r="2.5"/>'
+};
+const icon=k=>'<span class="pa-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+icons[k]+'</svg></span>';
+const row=(k,title,sub,tag,attrs="",danger=false)=>'<'+tag+' class="pa-row'+(danger?' pa-danger':'')+'" '+attrs+'>'+icon(k)+'<span class="pa-copy"><strong>'+title+'</strong>'+(sub?'<small>'+sub+'</small>':'')+'</span>'+(tag==="div"?'':'<span class="pa-chevron" aria-hidden="true">›</span>')+'</'+tag+'>';
+const section=(title,rows)=>'<section class="pa-section"><h2>'+title+'</h2><div class="pa-list">'+rows+'</div></section>';
+$("#app").innerHTML=`<div class="acc account-app account-v2"><h1>Cá nhân</h1>
+<section class="pa-hero"><div class="pa-identity">${biz?'<label class="pa-avatar" title="Đổi logo công ty">':'<div class="pa-avatar">'}<span id="acav">${a?'<img src="'+esc(a)+'" alt="">':esc(ini(S.name))}</span>${biz?'<input type="file" accept="image/*" id="lgo" hidden></label>':"</div>"}<div class="pa-name"><h2>${esc(S.name)}</h2><span class="pa-role">${role}</span>${biz?'<small>Chạm ảnh để đổi logo</small>':''}</div></div>
+<div class="pa-metrics"><div><b>${convs}</b><span>Cuộc trò chuyện</span></div><div><b>${workCount}</b><span>${biz?"Hồ sơ thợ dịch vụ":"Đơn đang nhận"}</span></div></div><div id="lgm" aria-live="polite"></div></section>
+`+
+section("Thông tin tài khoản",row("user","Tên hiển thị",esc(S.name),"div")+row("badge","Vai trò",role,"div")+row("badge",biz?"Tìm thợ dịch vụ 24/7":S.role==="sup"?"Quản lý gian hàng":"Hồ sơ thợ", "", "a", 'href="'+(biz?'#tho':'#gianhang')+'"'))+
+section("Hoạt động",row(biz||S.role==="sup"?"search":"pin",biz?"Tìm thợ gần bạn":S.role==="sup"?"Tìm thợ dịch vụ":"Vị trí hoạt động","", "a",'href="'+(biz||S.role==="sup"?'#tho':'#gianhang')+'"')+
+row("chat","Tin nhắn",convs+" cuộc trò chuyện","button",'type="button" id="pa-chat"')+
+row("bell","Thông báo","Tin nhắn và yêu cầu thuê","button",'type="button" id="pa-notify"'))+
+section("Tài khoản và bảo mật",row("lock","Đổi mật khẩu","","button",'type="button" id="pwr"')+
+'<div class="f account-password" id="pwf" hidden><input id="pw0" type="password" placeholder="Mật khẩu hiện tại" autocomplete="current-password"><input id="pw1" type="password" placeholder="Mật khẩu mới (từ 6 ký tự)" autocomplete="new-password"><input id="pw2" type="password" placeholder="Nhập lại mật khẩu mới" autocomplete="new-password"><div><button class="btn" id="pws">Lưu mật khẩu</button></div><div id="pwm" aria-live="polite"></div></div>')+
+section("Phiên đăng nhập",row("exit","Đăng xuất","","button",'type="button" id="lgt"')+row("trash","Xóa tài khoản","","button",'type="button" id="delacct"',true))+"</div>";
+$("#pa-chat").onclick=()=>chatToggle();
+$("#pa-notify").onclick=()=>setTimeout(()=>$("#tv-nbtn")?.click(),0);
 $("#lgt").onclick=()=>logout();$("#pwr").onclick=()=>{$("#pwf").hidden=!$("#pwf").hidden};
 $("#delacct").onclick=async()=>{if(!confirm("Xóa vĩnh viễn tài khoản này và dữ liệu gắn với tài khoản (hồ sơ, tin nhắn, vị trí và thông báo)? Bạn sẽ được đăng xuất và không thể hoàn tác."))return;const b=$("#delacct");b.disabled=true;try{await api("delete_account");S=null;location.replace("/index.html?account_deleted=1#login")}catch(e){b.disabled=false;alert("Không xóa được tài khoản: "+viErr(e))}};
 const lg=$("#lgo");if(lg)lg.onchange=e=>rd(e.target.files[0],d=>shrinkMax(d,480,s=>{const m=$("#lgm");m.style.color="var(--mu)";m.textContent="Đang lưu logo…";
