@@ -1,0 +1,43 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'vn.timtho.nativeapp'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'vn.timtho.app'
+        minSdk 26
+        targetSdk 35
+        versionCode (20000 + (System.getenv("GITHUB_RUN_NUMBER")?.toInteger() ?: 1))
+        versionName "2.0"
+        buildConfigField "String", "API_BASE", '"https://timtho-theta.vercel.app"'
+        def fbToken = System.getenv("FACEBOOK_CLIENT_TOKEN") ?: ""
+        resValue "string", "facebook_app_id", "2258045888464543"
+        resValue "string", "facebook_client_token", fbToken
+        resValue "string", "fb_login_protocol_scheme", "fb2258045888464543"
+        buildConfigField "boolean", "FACEBOOK_ENABLED", (!fbToken.isEmpty()).toString()
+    }
+    buildFeatures { buildConfig true }
+    signingConfigs {
+        release {
+            if (System.getenv("ANDROID_KEYSTORE_FILE")) {
+                storeFile file(System.getenv("ANDROID_KEYSTORE_FILE"))
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias "android"
+                keyPassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (System.getenv("ANDROID_KEYSTORE_FILE")) signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+dependencies {
+    implementation 'com.google.android.gms:play-services-location:21.3.0'
+    implementation 'com.facebook.android:facebook-login:latest.release'
+}
