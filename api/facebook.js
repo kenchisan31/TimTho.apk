@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { getDb } from "../lib/db.js";
+import { syncFacebookAvatar } from "../lib/facebook-avatar.js";
 
 const db = getDb();
 const COOKIE = "fb_oauth";
@@ -132,6 +133,7 @@ async function nativeLogin(req, res, origin) {
     if (!user || user.account_status === "locked") return res.status(403).json({ error: "facebook_locked" });
     if (!["tho", "biz", "sup"].includes(user.role)) throw new Error("account");
 
+    await syncFacebookAvatar(db, user.id, String(profile.id), token, GRAPH_VERSION);
     const ticket = crypto.randomBytes(32).toString("hex");
     const roleKept = Boolean(requestedRole && requestedRole !== user.role);
     const now = Date.now();
@@ -292,6 +294,7 @@ export default async function handler(req, res) {
     }
     if (!["tho", "biz", "sup"].includes(user.role)) throw new Error("account");
 
+    await syncFacebookAvatar(db, user.id, String(profile.id), tokenData.access_token, GRAPH_VERSION);
     const session = crypto.randomBytes(32).toString("hex");
     await db.query("delete from sessions where expires_at<$1", [Date.now()]);
     await db.query("insert into sessions (id,user_id,expires_at) values ($1,$2,$3)", [hash(session), user.id, Date.now() + 30 * 86400000]);
