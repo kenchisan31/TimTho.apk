@@ -1,99 +1,68 @@
-name: Build Android app (Tìm thợ)
-
+name: Build native Android (Tìm thợ)
 on:
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
-  android:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
-
-      - uses: actions/setup-node@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
-          node-version: "20"
-
-      - name: Install Bubblewrap
-        run: npm install --global @bubblewrap/cli@1.28.1
-
-      - name: Configure Bubblewrap
-        run: |
-          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
-          ln -sfn "$SDK/cmdline-tools/latest" "$SDK/tools"
-          mkdir -p ~/.bubblewrap
-          printf '{"jdkPath":"%s","androidSdkPath":"%s"}' "$JAVA_HOME" "$SDK" > ~/.bubblewrap/config.json
-          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-
-      - name: Prepare project and signing key
-        id: key
+          gradle-version: "8.9"
+      - name: Prepare Android and signing
         env:
+          FACEBOOK_CLIENT_TOKEN: ${{ secrets.FACEBOOK_CLIENT_TOKEN }}
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          mkdir -p twa
-          cp android-twa/twa-manifest.json twa/twa-manifest.json
-          cd twa
-          jq --argjson v "$GITHUB_RUN_NUMBER" '.appVersionCode=$v | .appVersion=("1.0." + ($v|tostring))' twa-manifest.json > t.json && mv t.json twa-manifest.json
+          if [ -z "$FACEBOOK_CLIENT_TOKEN" ]; then
+            echo "::error::Set the FACEBOOK_CLIENT_TOKEN repository secret."
+            exit 1
+          fi
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" > /dev/null
+          KEY="$RUNNER_TEMP/timtho.keystore"
           if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
-            echo "$KS_B64" | base64 -d > android.keystore
+            printf '%s' "$KS_B64" | base64 -d > "$KEY"
             PASS="$KS_PASS"
-            echo "mode=saved" >> "$GITHUB_OUTPUT"
+            MODE=saved
+          elif [ -n "$KS_B64" ] || [ -n "$KS_PASS" ]; then
+            echo "::error::Set both Android keystore secrets."
+            exit 1
           else
             PASS="$(openssl rand -hex 16)"
             echo "::add-mask::$PASS"
-            keytool -genkeypair -keystore android.keystore -alias android -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass "$PASS" -keypass "$PASS" -dname "CN=Tim Tho, OU=App, O=Tim Tho, C=VN"
-            echo "mode=temporary" >> "$GITHUB_OUTPUT"
+            keytool -genkeypair -keystore "$KEY" -alias android -keyalg RSA -keysize 2048 -validity 10000 -storepass "$PASS" -keypass "$PASS" -dname "CN=Tim Tho, O=Tim Tho, C=VN"
+            MODE=temporary
           fi
-          echo "BUBBLEWRAP_KEYSTORE_PASSWORD=$PASS" >> "$GITHUB_ENV"
-          echo "BUBBLEWRAP_KEY_PASSWORD=$PASS" >> "$GITHUB_ENV"
-          FP="$(keytool -list -v -keystore android.keystore -alias android -storepass "$PASS" | grep 'SHA256:' | head -1 | sed 's/.*SHA256: *//')"
-          KH="$(keytool -exportcert -keystore android.keystore -alias android -storepass "$PASS" | openssl sha1 -binary | openssl base64)"
-          echo "fingerprint=$FP" >> "$GITHUB_OUTPUT"
-          echo "keyhash=$KH" >> "$GITHUB_OUTPUT"
-
-      - name: Build APK and AAB
-        working-directory: twa
-        env:
-          FACEBOOK_APP_ID: "2258045888464543"
-          FACEBOOK_CLIENT_TOKEN: ${{ secrets.FACEBOOK_CLIENT_TOKEN }}
+          echo "::add-mask::$PASS"
+          echo "ANDROID_KEYSTORE_FILE=$KEY" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$PASS" >> "$GITHUB_ENV"
+          echo "FACEBOOK_CLIENT_TOKEN=$FACEBOOK_CLIENT_TOKEN" >> "$GITHUB_ENV"
+          echo "SIGN_MODE=$MODE" >> "$GITHUB_ENV"
+          FP="$(keytool -list -v -keystore "$KEY" -alias android -storepass "$PASS" | grep 'SHA256:' | head -1 | sed 's/.*SHA256: *//')"
+          KH="$(keytool -exportcert -keystore "$KEY" -alias android -storepass "$PASS" | openssl sha1 -binary | openssl base64)"
+          echo "SIGN_FP=$FP" >> "$GITHUB_ENV"
+          echo "SIGN_KH=$KH" >> "$GITHUB_ENV"
+      - name: Build native APK
+        run: gradle -p native-android :app:assembleRelease
+      - name: Signing information
         run: |
-          bubblewrap update --manifest=./twa-manifest.json --skipVersionUpgrade < <(yes)
-          python3 ../scripts/integrate-facebook-android.py
-          bubblewrap build --manifest=./twa-manifest.json --skipPwaValidation < <(yes)
-
-      - name: Summary
-        run: |
-          {
-            echo "### Ứng dụng Android đã build xong"
-            echo ""
-            echo "Chữ ký SHA-256 (dán vào public/.well-known/assetlinks.json):"
-            echo ""
-            echo '```'
-            echo "${{ steps.key.outputs.fingerprint }}"
-            echo '```'
-            echo "Facebook Android Key Hash (Meta → Facebook Login → Settings): ${{ steps.key.outputs.keyhash }}"
-            echo ""
-            if [ "${{ steps.key.outputs.mode }}" = "temporary" ]; then
-              echo ""
-              echo "⚠️ **Chưa có khóa ký riêng.** Lần build này dùng khóa tạm, chỉ để cài thử."
-              echo "Facebook Key Hash sẽ đổi ở lần build sau nếu chưa lưu ANDROID_KEYSTORE_BASE64 và ANDROID_KEYSTORE_PASSWORD."
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
-
+          echo "### Tìm thợ Android native" >> "$GITHUB_STEP_SUMMARY"
+          echo "SHA-256: $SIGN_FP" >> "$GITHUB_STEP_SUMMARY"
+          echo "Facebook key hash: $SIGN_KH" >> "$GITHUB_STEP_SUMMARY"
+          echo "Signing: $SIGN_MODE" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$SIGN_MODE" = temporary ]; then
+            echo "Khóa tạm thay đổi mỗi lần build. Hãy cấu hình hai secret khóa ký để cập nhật APK ổn định." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@v4
         with:
-          name: tim-tho-android
-          path: |
-            twa/app-release-signed.apk
-            twa/app-release-bundle.aab
+          name: tim-tho-native-android
+          path: native-android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
