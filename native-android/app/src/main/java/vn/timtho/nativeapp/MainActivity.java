@@ -157,8 +157,73 @@ public class MainActivity extends Activity {
         button(c,"Chợ",false,this::market);
         button(c,"Tin nhắn",false,this::chats);
         button(c,"Thông báo",false,this::notifications);
+        button(c,"Cá nhân",false,this::account);
         button(c,"Làm mới",false,this::reload);
         button(c,"Đăng xuất",false,()->request("logout",obj(),r->{api.clear();me=null;data=obj();auth(false,null);},null));
+    }
+    private void accountRow(LinearLayout list,String symbol,String title,String detail,Runnable action,boolean danger){
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(13),dp(10),dp(13),dp(10));row.setMinimumHeight(dp(60));
+        TextView icon=new TextView(this);icon.setText(symbol);icon.setTextSize(20);icon.setGravity(Gravity.CENTER);
+        icon.setTextColor(danger?0xffb42318:gold);icon.setBackground(shape(danger?0xffffefeb:0xfffff1cb,11,0));
+        row.addView(icon,dp(40),dp(40));
+        LinearLayout copy=column();copy.setPadding(dp(12),0,dp(8),0);
+        TextView t=label(copy,title,16);t.setTypeface(null,Typeface.BOLD);if(danger)t.setTextColor(0xffb42318);
+        if(!detail.isEmpty())label(copy,detail,14);
+        row.addView(copy,new LinearLayout.LayoutParams(0,-2,1));
+        if(action!=null){
+            TextView arrow=new TextView(this);arrow.setText("›");arrow.setTextSize(24);arrow.setTextColor(muted);row.addView(arrow);
+            row.setOnClickListener(v->action.run());row.setFocusable(true);
+        }
+        if(list.getChildCount()>0){View line=new View(this);line.setBackgroundColor(0xffe9dfc8);list.addView(line,-1,dp(1));}
+        list.addView(row);
+    }
+    private LinearLayout accountSection(String title){
+        TextView h=label(content,title,18);h.setTypeface(null,Typeface.BOLD);h.setPadding(0,dp(18),0,dp(2));
+        LinearLayout c=card();c.setPadding(0,0,0,0);return c;
+    }
+    private void account(){
+        screen("account","Cá nhân");String roleName=role().equals("biz")?"Người thuê thợ":role().equals("tho")?"Thợ dịch vụ 24/7":"Nhà phân phối";
+        LinearLayout hero=card();hero.setGravity(Gravity.CENTER_HORIZONTAL);
+        TextView avatar=new TextView(this);String name=me.optString("name","T");
+        avatar.setText(name.isEmpty()?"T":name.substring(0,name.offsetByCodePoints(0,1)));
+        avatar.setTextSize(30);avatar.setGravity(Gravity.CENTER);avatar.setTextColor(gold);
+        avatar.setBackground(shape(0xffffedb5,40,0xffe4cb85));hero.addView(avatar,dp(72),dp(72));
+        TextView title=label(hero,name,21);title.setTypeface(null,Typeface.BOLD);title.setGravity(Gravity.CENTER);
+        TextView badge=label(hero,roleName,15);badge.setTextColor(gold);badge.setGravity(Gravity.CENTER);
+        JSONArray convs=data.optJSONArray("convs");TextView count=label(hero,(convs==null?0:convs.length())+" cuộc trò chuyện",15);
+        count.setGravity(Gravity.CENTER);
+        LinearLayout info=accountSection("Thông tin tài khoản");
+        accountRow(info,"●","Tên hiển thị",name,null,false);
+        accountRow(info,"◇","Vai trò",roleName,null,false);
+        if(!role().equals("biz"))accountRow(info,"▤",role().equals("sup")?"Gian hàng":"Hồ sơ và vị trí","Cập nhật thông tin",this::editProfile,false);
+        LinearLayout activity=accountSection("Hoạt động");
+        if(!role().equals("tho"))accountRow(activity,"⌕","Tìm thợ gần bạn","Chọn dịch vụ cần tìm",this::services,false);
+        accountRow(activity,"▢","Chợ","Xem gian hàng",this::market,false);
+        accountRow(activity,"✉","Tin nhắn","Cuộc trò chuyện của bạn",this::chats,false);
+        accountRow(activity,"♧","Thông báo","Tin nhắn và yêu cầu thuê",this::notifications,false);
+        LinearLayout security=accountSection("Tài khoản và bảo mật");
+        accountRow(security,"◇","Đổi mật khẩu","",this::changePassword,false);
+        LinearLayout session=accountSection("Phiên đăng nhập");
+        accountRow(session,"→","Đăng xuất","",()->request("logout",obj(),r->{api.clear();me=null;data=obj();auth(false,null);},null),false);
+        accountRow(session,"×","Xóa tài khoản","",()->new AlertDialog.Builder(this)
+            .setMessage("Xóa vĩnh viễn tài khoản và dữ liệu liên quan?")
+            .setNegativeButton("Hủy",null).setPositiveButton("Xóa",(d,n)->request("delete_account",obj(),r->{
+                api.clear();me=null;data=obj();auth(false,null);
+            },null)).show(),true);
+    }
+    private void changePassword(){
+        LinearLayout form=column();form.setPadding(dp(18),0,dp(18),dp(12));
+        EditText old=field(form,"Mật khẩu hiện tại","",true),pw=field(form,"Mật khẩu mới","",true),
+            repeat=field(form,"Nhập lại mật khẩu","",true);
+        new AlertDialog.Builder(this).setTitle("Đổi mật khẩu").setView(form).setNegativeButton("Hủy",null)
+            .setPositiveButton("Lưu",(d,n)->{
+                if(pw.getText().length()<6||!pw.getText().toString().equals(repeat.getText().toString())){
+                    notice("Mật khẩu mới cần từ 6 ký tự và phải nhập trùng nhau.");return;
+                }
+                request("password_change",obj("old",old.getText().toString(),"pw",pw.getText().toString()),
+                    r->notice("Đã đổi mật khẩu."),null);
+            }).show();
     }
     private void back(){if(me==null)auth(false,null);else home();}
     @Override public void onBackPressed(){if(!page.equals("home")&&!page.equals("auth"))back();else super.onBackPressed();}
