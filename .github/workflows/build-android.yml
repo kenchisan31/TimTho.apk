@@ -15,7 +15,7 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.9"
+          gradle-version: "8.11.1"
       - name: Prepare Android and signing
         env:
           FACEBOOK_CLIENT_TOKEN: ${{ secrets.FACEBOOK_CLIENT_TOKEN }}
@@ -26,7 +26,7 @@ jobs:
             echo "::error::Set the FACEBOOK_CLIENT_TOKEN repository secret."
             exit 1
           fi
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" > /dev/null
+          sdkmanager "platforms;android-36" "build-tools;35.0.0" > /dev/null
           KEY="$RUNNER_TEMP/timtho.keystore"
           if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
             printf '%s' "$KS_B64" | base64 -d > "$KEY"
