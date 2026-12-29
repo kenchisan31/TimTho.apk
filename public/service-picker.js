@@ -20,6 +20,7 @@
       '" fill="none" stroke="#744907" stroke-width="3" stroke-linecap="round"/>' : '';
     return '<svg viewBox="0 0 64 64" aria-hidden="true" class="sp-svg"><g stroke="#347bb6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">' + drawing + '</g>' + mark + '</svg>';
   }
+  window.serviceIcon = icon;
   const fold = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().trim();
   function element(tag, cls, text) {
     const el = document.createElement(tag);
