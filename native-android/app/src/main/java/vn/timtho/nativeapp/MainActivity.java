@@ -182,13 +182,52 @@ public class MainActivity extends Activity {
         TextView h=label(content,title,18);h.setTypeface(null,Typeface.BOLD);h.setPadding(0,dp(18),0,dp(2));
         LinearLayout c=card();c.setPadding(0,0,0,0);return c;
     }
+    private void loadAccountAvatar(ImageView image,String path){
+        if(path==null || !path.matches("/api/img\\?id=[a-f0-9]{24}"))return;
+        network.execute(()->{
+            java.net.HttpURLConnection connection=null;
+            try{
+                connection=(java.net.HttpURLConnection)new java.net.URL(BuildConfig.API_BASE+path).openConnection();
+                connection.setInstanceFollowRedirects(false);connection.setConnectTimeout(10000);connection.setReadTimeout(10000);
+                if(connection.getResponseCode()!=200)return;
+                java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+                try(java.io.InputStream in=connection.getInputStream()){
+                    byte[] buf=new byte[8192];int n;
+                    while((n=in.read(buf))!=-1){if(out.size()+n>1048576)return;out.write(buf,0,n);}
+                }
+                byte[] bytes=out.toByteArray();
+                android.graphics.BitmapFactory.Options options=new android.graphics.BitmapFactory.Options();
+                options.inJustDecodeBounds=true;android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length,options);
+                if(options.outWidth<=0||options.outHeight<=0)return;
+                options.inSampleSize=1;
+                while(options.outWidth/options.inSampleSize>512||options.outHeight/options.inSampleSize>512)options.inSampleSize*=2;
+                options.inJustDecodeBounds=false;
+                android.graphics.Bitmap bitmap=android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length,options);
+                if(bitmap!=null)main.post(()->{if(!isFinishing()&&!isDestroyed())image.setImageBitmap(bitmap);});
+            }catch(Exception ignored){}finally{if(connection!=null)connection.disconnect();}
+        });
+    }
     private void account(){
         screen("account","Cá nhân");String roleName=role().equals("biz")?"Người thuê thợ":role().equals("tho")?"Thợ dịch vụ 24/7":"Nhà phân phối";
         LinearLayout hero=card();hero.setGravity(Gravity.CENTER_HORIZONTAL);
         TextView avatar=new TextView(this);String name=me.optString("name","T");
         avatar.setText(name.isEmpty()?"T":name.substring(0,name.offsetByCodePoints(0,1)));
         avatar.setTextSize(30);avatar.setGravity(Gravity.CENTER);avatar.setTextColor(gold);
-        avatar.setBackground(shape(0xffffedb5,40,0xffe4cb85));hero.addView(avatar,dp(72),dp(72));
+        avatar.setBackground(shape(0xffffedb5,40,0xffe4cb85));
+        FrameLayout avatarFrame=new FrameLayout(this);
+        avatarFrame.setBackground(shape(0xffffedb5,40,0xffe4cb85));avatarFrame.setClipToOutline(true);
+        avatarFrame.addView(avatar,new FrameLayout.LayoutParams(-1,-1));
+        ImageView photo=new ImageView(this);photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        avatarFrame.addView(photo,new FrameLayout.LayoutParams(-1,-1));hero.addView(avatarFrame,dp(72),dp(72));
+        String avatarPath=me.optString("logo");
+        JSONArray workers=data.optJSONArray("workers");
+        if(!role().equals("biz")&&workers!=null)for(int i=0;i<workers.length();i++){
+            JSONObject worker=workers.optJSONObject(i);
+            if(worker!=null&&worker.optString("email").equals(me.optString("id"))&&!worker.optString("photo").isEmpty()){
+                avatarPath=worker.optString("photo");break;
+            }
+        }
+        loadAccountAvatar(photo,avatarPath);
         TextView title=label(hero,name,21);title.setTypeface(null,Typeface.BOLD);title.setGravity(Gravity.CENTER);
         TextView badge=label(hero,roleName,15);badge.setTextColor(gold);badge.setGravity(Gravity.CENTER);
         JSONArray convs=data.optJSONArray("convs");TextView count=label(hero,(convs==null?0:convs.length())+" cuộc trò chuyện",15);
