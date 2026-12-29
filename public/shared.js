@@ -25,7 +25,7 @@ if(!b){b=document.createElement("nav");b.id="bn";document.body.appendChild(b)}
 const total=(DB.convs||[]).reduce((n,c)=>n+unread(c),0);
 b.innerHTML=BN[role].map(([k,i,t])=>k==="chat"?`<a class="bn-chat ${h==="chat"||/^chat-c[\da-f]+$/i.test(h)?"on":""}" href="#chat" aria-label="Tin nhắn"><span class="bn-ico">${i}${total?`<i class="bn-badge">${total>9?"9+":total}</i>`:""}</span><small>${t}</small></a>`:`<a class="${navOn(k,h,isW)?"on":""}" href="#${k}"><span class="bn-ico">${i}</span><small>${t}</small></a>`).join("");document.body.classList.add("hasbn")}
 function navHtml(role,h,isW){document.body.dataset.role=role;document.querySelector('meta[name="theme-color"]')?.setAttribute("content","#f1d987");bnav(role,h,isW);const dk=BN[role]?" dk":"";return `<span class="logo">${{biz:"🏢",sup:"🏪"}[role]||"🔧"} Tìm thợ</span>${NAV[role].map(([k,t])=>`<a class="t${dk} ${navOn(k,h,isW)?"on":""}" href="#${k}">${t}</a>`).join("")}${meChip(h)}`}
-const myAvatar=()=>S.role==="biz"?(S.logo||""):((myShop()||{}).photo||"");
+const myAvatar=()=>S.role==="biz"?(S.logo||""):((myShop()||{}).photo||S.logo||"");
 const meChip=h=>{const a=myAvatar();return`<a class="me${h==="taikhoan"?" on":""}" href="#taikhoan" title="Tài khoản"><span class="av2"${a?` style="background-image:url('${esc(a)}')"`:""}>${a?"":ini(S.name)}</span><span class="nm">${esc(S.name)}</span></a>`};
 
 /* ---------- CHAT (góc phải màn hình, dùng cho cả thợ và chủ) ---------- */
