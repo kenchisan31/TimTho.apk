@@ -22,6 +22,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-36 build-tools;35.0.0'
       - name: Prepare signing and Android SDK
         env:
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -35,7 +38,7 @@ jobs:
           KEY="$RUNNER_TEMP/timtho-upload.jks"
           printf '%s' "$KS_B64" | base64 -d > "$KEY"
           keytool -list -keystore "$KEY" -alias android -storepass "$KS_PASS" > /dev/null
-          sdkmanager "platforms;android-36" "build-tools;35.0.0" > /dev/null
+          sdkmanager --list_installed > /dev/null
           echo "ANDROID_KEYSTORE_FILE=$KEY" >> "$GITHUB_ENV"
           echo "ANDROID_KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
           echo "FACEBOOK_CLIENT_TOKEN=$FB_TOKEN" >> "$GITHUB_ENV"
