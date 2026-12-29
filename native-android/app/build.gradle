@@ -1,12 +1,12 @@
 plugins { id 'com.android.application' }
 android {
     namespace 'vn.timtho.nativeapp'
-    compileSdk 35
+    compileSdk 36
     defaultConfig {
         applicationId 'vn.timtho.app'
         minSdk 26
-        targetSdk 35
-        versionCode (20000 + (System.getenv("GITHUB_RUN_NUMBER")?.toInteger() ?: 1))
+        targetSdk 36
+        versionCode (System.getenv("PLAY_VERSION_CODE")?.toInteger() ?: (20000 + (System.getenv("GITHUB_RUN_NUMBER")?.toInteger() ?: 1)))
         versionName "2.0"
         buildConfigField "String", "API_BASE", '"https://timtho-theta.vercel.app"'
         def fbToken = System.getenv("FACEBOOK_CLIENT_TOKEN") ?: ""
