@@ -123,29 +123,45 @@ public class MainActivity extends Activity {
             });}
         });
     }
+    private static final String[][] AUTH_ROLES={
+        {"biz","Người thuê thợ"},{"tho","Thợ dịch vụ 24/7"},{"sup","Nhà phân phối vật liệu"}
+    };
+    private void facebookLogin(String role){
+        if(!BuildConfig.FACEBOOK_ENABLED){notice("Facebook chưa được cấu hình. Bạn có thể dùng email.");return;}
+        facebookRole=role;
+        try{LoginManager.getInstance().logInWithReadPermissions(this,Arrays.asList("public_profile","email"));}
+        catch(RuntimeException e){notice("Không mở được Facebook.");}
+    }
     private void auth(boolean signup,String role){
-        screen("auth",signup?"Tạo tài khoản":"Đăng nhập Tìm thợ");
+        if(signup){emailAuth(true,role);return;}
+        screen("auth","Chào mừng đến Tìm thợ");
+        label(content,"Bạn muốn sử dụng Tìm thợ với vai trò nào?",20);
+        label(content,"Chọn vai trò để tiếp tục với Facebook.",15);
+        for(String[] r:AUTH_ROLES){
+            LinearLayout c=card();
+            TextView title=label(c,r[1],19);title.setTypeface(null,Typeface.BOLD);
+            button(c,"Tiếp tục với Facebook",true,()->facebookLogin(r[0]));
+            c.setOnClickListener(v->facebookLogin(r[0]));
+        }
+        button(content,"Dùng email và mật khẩu",false,()->emailAuth(false,null));
+    }
+    private void emailAuth(boolean signup,String role){
+        screen("email-auth",signup?"Tạo tài khoản bằng email":"Đăng nhập bằng email");
+        button(content,"← Quay lại chọn vai trò",false,()->auth(false,null));
         if(signup&&role==null){
-            label(content,"Chọn vai trò một lần khi tạo tài khoản",20);
-            for(String[] r:new String[][]{{"biz","Người thuê thợ"},{"tho","Thợ dịch vụ 24/7"},{"sup","Nhà phân phối"}})
-                button(content,r[1],false,()->auth(true,r[0]));
-            button(content,"Đã có tài khoản? Đăng nhập",true,()->auth(false,null));return;
+            label(content,"Chọn vai trò để tạo tài khoản",20);
+            for(String[] r:AUTH_ROLES)button(content,r[1],false,()->emailAuth(true,r[0]));
+            return;
         }
-        if(BuildConfig.FACEBOOK_ENABLED){
-            button(content,"Tiếp tục với Facebook",true,()->{
-                facebookRole=signup?role:"login";
-                try{LoginManager.getInstance().logInWithReadPermissions(this,Arrays.asList("public_profile","email"));}
-                catch(RuntimeException e){notice("Không mở được Facebook.");}
-            });
-        }
-        LinearLayout c=card();EditText name=signup?field(c,"Họ tên / Tên doanh nghiệp","",false):null;
+        LinearLayout c=card();
+        EditText name=signup?field(c,"Họ tên / Tên doanh nghiệp","",false):null;
         EditText email=field(c,"Email","",false),pw=field(c,"Mật khẩu","",true);
         button(c,signup?"Tạo tài khoản":"Đăng nhập",true,()->{
             JSONObject a=signup?obj("name",val(name),"email",val(email),"pw",pw.getText().toString(),"role",role):
                 obj("email",val(email),"pw",pw.getText().toString());
             request(signup?"signup":"login",a,r->{me=r.optJSONObject("me");reload();},null);
         });
-        button(c,signup?"Quay lại":"Tạo tài khoản mới",false,()->auth(!signup,null));
+        button(c,signup?"Đã có tài khoản? Đăng nhập":"Tạo tài khoản mới",false,()->emailAuth(!signup,null));
     }
     private void reload(){request("load",obj(),r->{data=r;me=r.optJSONObject("me");if(me==null)auth(false,null);else home();},null);}
     private String role(){return me==null?"":me.optString("role");}
