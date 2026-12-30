@@ -67,7 +67,7 @@ final class Api {
         c.setRequestMethod("POST");c.setDoOutput(true);c.setConnectTimeout(15000);c.setReadTimeout(25000);
         c.setRequestProperty("Content-Type","application/json");
         try(OutputStream out=c.getOutputStream()){
-            out.write(new JSONObject().put("access_token",token).put("role",role).toString().getBytes(StandardCharsets.UTF_8));
+            out.write(new JSONObject().put("access_token",token).put("role",role).put("session_mode","direct").toString().getBytes(StandardCharsets.UTF_8));
         }
         int status=c.getResponseCode();
         if(status!=200){
