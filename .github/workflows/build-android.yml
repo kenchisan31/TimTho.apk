@@ -1,6 +1,12 @@
 name: Build native Android (Tìm thợ)
 on:
   workflow_dispatch:
+    inputs:
+      version_code:
+        description: "Android version code"
+        required: true
+        default: "30011"
+        type: string
 permissions:
   contents: read
 jobs:
@@ -24,7 +30,9 @@ jobs:
           FACEBOOK_CLIENT_TOKEN: ${{ secrets.FACEBOOK_CLIENT_TOKEN }}
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          PLAY_VERSION_CODE: ${{ inputs.version_code }}
         run: |
+          [[ "$PLAY_VERSION_CODE" =~ ^[1-9][0-9]{0,9}$ ]] && (( PLAY_VERSION_CODE <= 2100000000 )) || { echo "::error::Invalid version code"; exit 1; }
           if [ -z "$FACEBOOK_CLIENT_TOKEN" ]; then
             echo "::error::Set the FACEBOOK_CLIENT_TOKEN repository secret."
             exit 1
@@ -49,6 +57,7 @@ jobs:
           echo "ANDROID_KEYSTORE_PASSWORD=$PASS" >> "$GITHUB_ENV"
           echo "FACEBOOK_CLIENT_TOKEN=$FACEBOOK_CLIENT_TOKEN" >> "$GITHUB_ENV"
           echo "SIGN_MODE=$MODE" >> "$GITHUB_ENV"
+          echo "PLAY_VERSION_CODE=$PLAY_VERSION_CODE" >> "$GITHUB_ENV"
           FP="$(keytool -list -v -keystore "$KEY" -alias android -storepass "$PASS" | grep 'SHA256:' | head -1 | sed 's/.*SHA256: *//')"
           KH="$(keytool -exportcert -keystore "$KEY" -alias android -storepass "$PASS" | openssl sha1 -binary | openssl base64)"
           echo "SIGN_FP=$FP" >> "$GITHUB_ENV"

@@ -11,6 +11,7 @@
     "db:seed": "node scripts/db.mjs db/seed.sql",
     "db:migrate:facebook": "node scripts/db.mjs db/migrate_facebook_login.sql",
     "db:migrate:facebook-native": "node scripts/db.mjs db/migrate_facebook_native.sql",
+    "db:migrate:message-attachment": "node scripts/db.mjs db/migrate_message_attachment.sql",
     "push:keys": "node scripts/generate-vapid.mjs",
     "db:migrate:platform": "node scripts/db.mjs db/migrate_platform.sql"
   },

@@ -121,11 +121,13 @@ create table if not exists messages (
   side text not null check (side in ('o','w')),
   body text not null default '',
   offer text,
+  attachment text,
   ts bigint not null,
     upd bigint not null default 0,
     job_completed boolean not null default false
 );
   alter table messages add column if not exists job_completed boolean not null default false;
+  alter table messages add column if not exists attachment text;
   update messages set job_completed=true where offer is not null and offer::jsonb->>'st'='done';
 create index if not exists idx_messages_conv on messages (conv_id, id);
 

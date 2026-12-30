@@ -90,12 +90,12 @@ public class MainActivity extends Activity {
         });
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(dp(16),dp(8),dp(16),dp(8));header.setBackgroundColor(0xfffffbef);
-        if(tabPage(key)||key.equals("auth")||key.equals("loading")){
+        if(tabPage(key)||key.equals("auth")||key.equals("loading")||me!=null){
             ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.logo_worker);
             logo.setScaleType(ImageView.ScaleType.FIT_CENTER);header.addView(logo,dp(36),dp(36));
             TextView h=textView("Tìm thợ",23,gold,true);h.setPadding(dp(9),0,0,0);
             header.addView(h,new LinearLayout.LayoutParams(0,-2,1));
-            if(tabPage(key)&&me!=null){
+            if(me!=null&&!key.equals("notifications")){
                 ImageView bell=new ImageView(this);bell.setImageResource(R.drawable.notification_bell);bell.setPadding(dp(9),dp(8),dp(9),dp(8));
                 bell.setContentDescription("Thông báo");header.addView(bell,dp(42),dp(40));
                 bell.setOnClickListener(v->notifications());
@@ -106,7 +106,10 @@ public class MainActivity extends Activity {
         root.addView(header,-1,-2);View line=new View(this);line.setBackgroundColor(0xffe9dfc8);root.addView(line,-1,dp(1));
         scroll=new ScrollView(this);scroll.setFillViewport(false);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         content=column();content.setPadding(dp(16),dp(12),dp(16),dp(24));scroll.addView(content);
-        if(tabPage(key)&&me!=null)addTabs(key);
+        if(me!=null&&!key.startsWith("chat:")){
+            String selected=tabPage(key)?key:key.equals("profile-edit")?"mine":key.startsWith("jobs:")||key.equals("job-form")?"account":"home";
+            addTabs(selected);
+        }
     }
     private void addTabs(String key){
         LinearLayout outer=column();outer.setPadding(dp(10),dp(4),dp(10),dp(5));outer.setBackgroundColor(bg);
@@ -587,20 +590,38 @@ public class MainActivity extends Activity {
             }).show();
     }
     private void back(){if(me==null)auth(false,null);else home();}
-    @Override public void onBackPressed(){if(!page.equals("home")&&!page.equals("auth"))back();else super.onBackPressed();}
+    @Override public void onBackPressed(){
+        if(page.equals("auth")||(tabPage(page)&&(page.equals("home")||page.equals("mine")&&(role().equals("tho")||role().equals("sup"))))){super.onBackPressed();return;}
+        if(page.startsWith("chat:")){chats();return;}
+        if(page.equals("profile-edit")){myHub();return;}
+        if(page.equals("job-form")){jobs(true);return;}
+        if(page.equals("results")||page.equals("location-fallback")){services();return;}
+        back();
+    }
     private void topBack(){button(content,"← Trang chính",false,this::back);}
     private void services(){serviceHome();}
     private void searchLocation(){
         screen("nearby","Thợ gần bạn");label(content,task,20);label(content,"Đang lấy vị trí…",16);
         locate(l->nearby(l.getLatitude(),l.getLongitude(),""),()->nearbyFallback());
     }
+    private JSONArray nearbyItems=new JSONArray();
+    private String nearbyCity="";
     private void nearby(double lat,double lng,String city){
         JSONObject a=city.isEmpty()?obj("group",group,"task",task,"lat",lat,"lng",lng):obj("group",group,"task",task,"city",city);
         request("service_nearby",a,r->{
-            screen("results",task);button(content,"← Chọn dịch vụ",false,this::services);
-            JSONArray items=r.optJSONArray("items");if(items==null||items.length()==0){label(content,"Chưa có thợ phù hợp trong khu vực.",16);return;}
-            for(int i=0;i<items.length();i++){JSONObject w=items.optJSONObject(i);if(w!=null)workerCard(w);}
+            nearbyItems=r.optJSONArray("items")==null?new JSONArray():r.optJSONArray("items");
+            nearbyCity=city;showNearbyResults();
         },null);
+    }
+    private void showNearbyResults(){
+        screen("results","Thợ gần bạn");
+        button(content,"← Chọn lại dịch vụ",false,this::services);
+        LinearLayout selected=card();label(selected,"Dịch vụ cần tìm",15);heading(selected,task,20);label(selected,group,15);
+        heading(content,nearbyCity.isEmpty()?"Thợ dịch vụ gần bạn":"Thợ dịch vụ tại "+nearbyCity,22);
+        label(content,nearbyItems.length()+" hồ sơ phù hợp",15);
+        if(nearbyItems.length()==0){LinearLayout c=card();label(c,"Chưa có thợ dịch vụ phù hợp. Hãy thử nhóm dịch vụ hoặc tỉnh/thành khác.",16);}
+        for(int i=0;i<nearbyItems.length();i++){JSONObject w=nearbyItems.optJSONObject(i);if(w!=null)workerCard(w);}
+        button(content,"Tìm theo tỉnh/thành",false,this::nearbyFallback);
     }
     private void nearbyFallback(){
         screen("location-fallback","Tìm thợ theo khu vực");label(content,task,19);
@@ -727,7 +748,11 @@ public class MainActivity extends Activity {
         if(shop&&!role().equals("tho"))button(c,"Nhắn tin hỏi giá",true,()->openConversation(w));
     }
     private void openConversation(JSONObject w){
-        request("conv_add",obj("worker",w.optLong("id")),r->chat(r.optString("id")),null);
+        JSONObject mine=myWorker();
+        if(role().equals("tho")){
+            if(mine==null){notice("Hãy tạo hồ sơ thợ trước khi nhắn tin.");return;}
+            request("conv_add",obj("worker",mine.optLong("id"),"owner",w.optString("email")),r->chat(r.optString("id")),null);
+        }else request("conv_add",obj("worker",w.optLong("id")),r->chat(r.optString("id")),null);
     }
     private void callWorker(JSONObject w){
         if(w.optString("kind").equals("shop")){dial(w.optString("phone"));return;}
@@ -742,7 +767,7 @@ public class MainActivity extends Activity {
     private void detailProfile(JSONObject w){
         boolean shop=w.optString("kind").equals("shop");
         screen("detail:"+w.optLong("id"),shop?"Thông tin nhà phân phối":"Hồ sơ thợ");
-        button(content,"← Quay lại",false,()->{if(w.optString("email").equals(me.optString("id")))myHub();else if(shop)market();else if(!group.isEmpty())searchLocation();else home();});
+        button(content,"← Quay lại",false,()->{if(w.optString("email").equals(me.optString("id")))myHub();else if(shop)market();else if(!group.isEmpty())showNearbyResults();else home();});
         LinearLayout c=card(),row=horizontal();c.addView(row);avatar(row,w,82);
         LinearLayout copy=column();copy.setPadding(dp(12),0,0,0);row.addView(copy,new LinearLayout.LayoutParams(0,-2,1));
         heading(copy,w.optString("name"),22);label(copy,w.optString("cat"),15);
@@ -755,7 +780,7 @@ public class MainActivity extends Activity {
             if(!info.trim().isEmpty())label(c,info,15);
             if(w.optBoolean("pub")&&!w.optString("cmail").isEmpty())label(c,w.optString("cmail"),15);
         }
-        if(!role().equals("tho")&&!w.optString("email").equals(me.optString("id"))){
+        if((!role().equals("tho")||shop)&&!w.optString("email").equals(me.optString("id"))){
             button(c,shop?"Nhắn tin hỏi giá":"Nhắn tin",true,()->openConversation(w));
             button(c,"Gọi điện",false,()->callWorker(w));
             if(!shop&&!w.optBoolean("busy"))button(c,"Thuê thợ",false,()->new AlertDialog.Builder(this)
@@ -864,7 +889,7 @@ public class MainActivity extends Activity {
             for(int i=0;i<a.length();i++)if(a.optJSONObject(i)!=null)rows.add(a.optJSONObject(i));
             rows.sort((x,y)->Long.compare(lastTime(y),lastTime(x)));
             for(JSONObject c:rows){
-                boolean worker=role().equals("tho");String name=c.optString(worker?"ownerName":"workerName");
+                boolean worker=!c.optString("owner").equals(me.optString("id"));String name=c.optString(worker?"ownerName":"workerName");
                 LinearLayout panel=card(),row=horizontal();panel.addView(row);
                 avatar(row,obj("name",name),46);LinearLayout copy=column();copy.setPadding(dp(12),0,0,0);
                 row.addView(copy,new LinearLayout.LayoutParams(0,-2,1));heading(copy,name,17);
@@ -933,7 +958,7 @@ public class MainActivity extends Activity {
     }
     private void drawChat(String id,JSONObject cv){
         boolean atBottom=scroll.getChildCount()==0||scroll.getScrollY()+scroll.getHeight()>=content.getHeight()-dp(100);
-        chatMessages.removeAllViews();boolean worker=role().equals("tho");
+        chatMessages.removeAllViews();boolean worker=!cv.optString("owner").equals(me.optString("id"));
         String contact=cv.optString(worker?"ownerName":"workerName");
         TextView h=heading(chatMessages,contact,21);
         if(!worker){long wid=cv.optLong("worker");h.setOnClickListener(v->openWorkerId(wid));
