@@ -30,6 +30,7 @@ import java.util.concurrent.*;
 
 public class MainActivity extends Activity {
     private final ExecutorService network = Executors.newSingleThreadExecutor();
+    private final ExecutorService images = Executors.newFixedThreadPool(3);
     private final Handler main = new Handler(Looper.getMainLooper());
     private Api api;
     private LinearLayout root, content;
@@ -69,14 +70,14 @@ public class MainActivity extends Activity {
         request("load",obj(),r->{data=r;me=r.optJSONObject("me"); if(me==null)auth(false,null);else home();},
                 ()->auth(false,null));
     }
-    @Override protected void onDestroy(){network.shutdownNow();super.onDestroy();}
+    @Override protected void onDestroy(){main.removeCallbacksAndMessages(null);network.shutdownNow();images.shutdownNow();super.onDestroy();}
     private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private GradientDrawable shape(int color,int radius,int stroke){
         GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));
         if(stroke!=0)d.setStroke(dp(1),stroke);return d;
     }
     private LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
-    private boolean tabPage(String key){return key.equals("home")||key.equals("market")||key.equals("chats")||key.equals("account");}
+    private boolean tabPage(String key){return key.equals("home")||key.equals("mine")||key.equals("market")||key.equals("chats")||key.equals("account");}
     private TextView textView(String text,int size,int color,boolean bold){
         TextView t=new TextView(this);t.setText(text);t.setTextSize(size);t.setTextColor(color);
         if(bold)t.setTypeface(null,Typeface.BOLD);return t;
@@ -110,12 +111,16 @@ public class MainActivity extends Activity {
     private void addTabs(String key){
         LinearLayout outer=column();outer.setPadding(dp(10),dp(4),dp(10),dp(5));outer.setBackgroundColor(bg);
         LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setBackground(shape(Color.WHITE,22,0xffe7dcc2));
-        String[] icons={"🔎","🧱","💬","👤"}, names={"Tìm thợ","Chợ","Tin nhắn","Cá nhân"}, keys={"home","market","chats","account"};
-        for(int i=0;i<4;i++){
-            final int n=i;LinearLayout item=column();item.setGravity(Gravity.CENTER);item.setPadding(0,dp(5),0,dp(5));
-            TextView icon=textView(icons[i],22,ink,false);icon.setGravity(Gravity.CENTER);item.addView(icon);
-            TextView caption=textView(names[i],12,key.equals(keys[i])?gold:muted,key.equals(keys[i]));caption.setGravity(Gravity.CENTER);item.addView(caption);
-            item.setSelected(key.equals(keys[i]));item.setOnClickListener(v->{switch(n){case 0:home();break;case 1:market();break;case 2:chats();break;default:account();}});
+        List<String[]> tabs=new ArrayList<>();
+        if(role().equals("tho")||role().equals("sup"))tabs.add(new String[]{"mine",role().equals("tho")?"📍":"🏪",role().equals("tho")?"Vị trí":"Gian hàng"});
+        if(!role().equals("tho"))tabs.add(new String[]{"home","🔎","Tìm thợ"});
+        tabs.add(new String[]{"market","🧱","Chợ"});tabs.add(new String[]{"chats","💬","Tin nhắn"});tabs.add(new String[]{"account","👤","Cá nhân"});
+        for(String[] tab:tabs){
+            LinearLayout item=column();item.setGravity(Gravity.CENTER);item.setPadding(0,dp(5),0,dp(5));
+            TextView icon=textView(tab[1],22,ink,false);icon.setGravity(Gravity.CENTER);item.addView(icon);
+            TextView caption=textView(tab[2],12,key.equals(tab[0])?gold:muted,key.equals(tab[0]));caption.setGravity(Gravity.CENTER);item.addView(caption);
+            item.setSelected(key.equals(tab[0]));item.setOnClickListener(v->{switch(tab[0]){
+                case "mine":myHub();break;case "home":serviceHome();break;case "market":market();break;case "chats":chats();break;default:account();}});
             bar.addView(item,new LinearLayout.LayoutParams(0,dp(52),1));
         }
         outer.addView(bar,-1,-2);root.addView(outer,-1,-2);
@@ -208,7 +213,141 @@ public class MainActivity extends Activity {
         return java.text.Normalizer.normalize(s,java.text.Normalizer.Form.NFD)
             .replaceAll("\\p{M}+","").toLowerCase(Locale.ROOT).replace('đ','d');
     }
+    private JSONObject myWorker(){
+        JSONArray a=data.optJSONArray("workers");
+        for(int i=0;a!=null&&i<a.length();i++){JSONObject w=a.optJSONObject(i);if(w!=null&&w.optString("email").equals(me.optString("id")))return w;}
+        return null;
+    }
     private void home(){
+        if(me==null){roleChooser();return;}
+        if(role().equals("tho")||role().equals("sup"))myHub();else serviceHome();
+    }
+    private void myHub(){
+        boolean shop=role().equals("sup");screen("mine",shop?"Gian hàng":"Vị trí & hồ sơ");
+        heading(content,shop?"Gian hàng của tôi":"Thông tin của tôi",24);
+        JSONObject w=myWorker();
+        if(w==null){
+            LinearLayout c=card();label(c,shop?"Mở gian hàng để giới thiệu vật liệu và trao đổi với khách.":"Tạo hồ sơ dịch vụ 24/7 để khách tìm được bạn.",16);
+            button(c,shop?"Mở gian hàng":"Tạo hồ sơ thợ",true,this::editProfile);
+        }else{
+            if(!shop){LinearLayout status=card();heading(status,availability(w),18);
+                label(status,"Trạng thái được cập nhật khi khách thuê, hoàn thành hoặc hủy lượt thuê.",15);}
+            LinearLayout c=card(),row=horizontal();c.addView(row);avatar(row,w,72);
+            LinearLayout copy=column();copy.setPadding(dp(12),0,0,0);row.addView(copy,new LinearLayout.LayoutParams(0,-2,1));
+            heading(copy,w.optString("name"),21);label(copy,w.optString("cat")+" · "+w.optString("city"),15);
+            if(!shop){label(c,rateText(w)+" · "+stars(w),16);listText(c,"Công việc nhận",w.optJSONArray("serviceTasks"));}
+            else listText(c,"Sản phẩm chính",w.optJSONArray("skills"));
+            if(!w.optString("bio").isEmpty())label(c,w.optString("bio"),16);
+            button(c,"Xem hồ sơ",false,()->detailProfile(w));
+            button(c,shop?"Sửa gian hàng":"Sửa thông tin",true,this::editProfile);
+        }
+        button(content,"Tìm dự án đang triển khai",false,()->jobs(false));
+    }
+    private void jobs(boolean mine){
+        screen("jobs:"+mine,mine?"Dự án của tôi":"Tìm dự án");
+        heading(content,mine?"Dự án của tôi":"Dự án đang triển khai",24);
+        if(mine)button(content,"＋ Đăng dự án",true,()->jobForm(null));
+        else label(content,"Xem dự án phù hợp và trao đổi với chủ dự án.",16);
+        EditText search=field(content,"Tìm dự án, khu vực, chủ dự án","",false);
+        LinearLayout results=column();content.addView(results);
+        Runnable draw=()->{
+            results.removeAllViews();JSONArray a=data.optJSONArray("jobs");int count=0;
+            for(int i=0;a!=null&&i<a.length();i++){
+                JSONObject j=a.optJSONObject(i);if(j==null||mine!=j.optString("by").equals(me.optString("id")))continue;
+                String hay=normalized(j.optString("title")+" "+j.optString("city")+" "+j.optString("byName")+" "+j.optString("cat"));
+                if(!hay.contains(normalized(val(search))))continue;
+                LinearLayout c=column();c.setPadding(dp(14),dp(12),dp(14),dp(12));c.setBackground(shape(Color.WHITE,16,0xffe5d9bd));
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(10);results.addView(c,lp);
+                heading(c,j.optString("title"),19);label(c,j.optString("byName")+" · "+j.optString("cat"),15);
+                label(c,"📍 "+j.optString("city")+" · "+j.optString("budget"),15);
+                if(j.optBoolean("done"))label(c,"Đã hoàn thành",15);
+                button(c,"Xem dự án",false,()->jobDetail(j,mine));count++;
+            }
+            if(count==0)label(results,"Chưa có dự án phù hợp.",16);
+        };
+        draw.run();search.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int st,int c,int a){}
+            public void onTextChanged(CharSequence s,int st,int b,int c){draw.run();}
+            public void afterTextChanged(android.text.Editable e){}
+        });
+    }
+    private void jobDetail(JSONObject j,boolean mine){
+        screen("job:"+j.optLong("id"),"Thông tin dự án");button(content,"← Dự án",false,()->jobs(mine));
+        LinearLayout c=card();heading(c,j.optString("title"),23);
+        label(c,j.optString("byName")+" · "+j.optString("cat"),16);
+        label(c,"📍 "+j.optString("addr")+" · "+j.optString("city"),16);
+        mapButton(c,j.optString("addr")+" "+j.optString("city"));
+        label(c,"💰 "+j.optString("budget")+" · "+j.optString("days"),16);
+        heading(c,"Mô tả công việc",18);label(c,j.optString("desc"),16);
+        List<String> photos=new ArrayList<>();JSONArray ps=j.optJSONArray("photos");
+        for(int i=0;ps!=null&&i<ps.length();i++)if(ps.optString(i).matches("/api/img\\?id=[a-f0-9]{24}"))photos.add(ps.optString(i));
+        if(!photos.isEmpty()){
+            ImageView image=new ImageView(this);image.setScaleType(ImageView.ScaleType.CENTER_CROP);c.addView(image,-1,dp(140));
+            loadAccountAvatar(image,photos.get(0));image.setOnClickListener(v->showGallery(j.optString("title"),photos,0));
+            button(c,"Xem "+photos.size()+" ảnh dự án",false,()->showGallery(j.optString("title"),photos,0));
+        }
+        if(mine){
+            button(c,"Sửa dự án",false,()->jobForm(j));
+            if(j.optLong("chosen")>0&&!j.optBoolean("done"))button(c,"Xác nhận hoàn thành",true,()->new AlertDialog.Builder(this)
+                .setMessage("Xác nhận công việc đã hoàn thành?").setNegativeButton("Hủy",null)
+                .setPositiveButton("Xác nhận",(d,n)->request("job_done_confirm",obj("job",j.optLong("id")),r->reload(),null)).show());
+            button(c,"Xóa dự án",false,()->new AlertDialog.Builder(this).setMessage("Xóa dự án này?")
+                .setNegativeButton("Hủy",null).setPositiveButton("Xóa",(d,n)->request("job_delete",obj("id",j.optLong("id")),r->reload(),null)).show());
+            JSONArray bids=j.optJSONArray("bids");if(bids!=null)for(int i=0;i<bids.length();i++){
+                JSONObject bid=bids.optJSONObject(i);if(bid==null)continue;long wid=bid.optLong("w");
+                LinearLayout b=card();heading(b,"Báo giá · "+bid.optString("p"),17);label(b,bid.optString("m"),15);
+                button(b,"Xem hồ sơ thợ",false,()->openWorkerId(wid));
+                if(!j.optBoolean("done"))button(b,"Chọn thợ",true,()->{
+                    try{JSONObject payload=new JSONObject(j.toString());payload.put("chosen",wid);
+                        request("job_save",obj("j",payload),r->reload(),null);
+                    }catch(JSONException e){notice("Không cập nhật được dự án.");}
+                });
+            }
+        }else if(role().equals("tho")){
+            JSONObject meW=myWorker();
+            if(meW==null)button(c,"Tạo hồ sơ trước",true,this::editProfile);
+            else if(j.optLong("chosen")==meW.optLong("id")&&!j.optBoolean("done"))
+                button(c,"Báo đã hoàn thành",true,()->request("job_done_request",obj("job",j.optLong("id")),r->reload(),null));
+            else button(c,"Gửi báo giá",true,()->bidDialog(j,meW));
+        }else if(role().equals("sup")){
+            JSONObject meW=myWorker();if(meW==null)button(c,"Mở gian hàng trước",true,this::editProfile);
+            else button(c,"Nhắn chủ dự án",true,()->request("conv_add",obj("worker",meW.optLong("id"),"owner",j.optString("by")),r->chat(r.optString("id")),null));
+        }
+    }
+    private void bidDialog(JSONObject j,JSONObject w){
+        LinearLayout form=column();form.setPadding(dp(16),0,dp(16),dp(12));
+        EditText price=field(form,"Giá đề xuất","",false),msg=field(form,"Lời nhắn","",false);
+        new AlertDialog.Builder(this).setTitle("Gửi báo giá").setView(form).setNegativeButton("Hủy",null)
+            .setPositiveButton("Gửi",(d,n)->request("bid_add",obj("job",j.optLong("id"),"worker",w.optLong("id"),
+                "price",val(price),"msg",val(msg)),r->{notice("Đã gửi báo giá.");reload();},null)).show();
+    }
+    private void jobForm(JSONObject j){
+        boolean edit=j!=null;JSONObject old=edit?j:obj();screen("job-form",edit?"Sửa dự án":"Đăng dự án");
+        button(content,"← Dự án của tôi",false,()->jobs(true));LinearLayout c=card();
+        EditText title=field(c,"Tên dự án",old.optString("title"),false);
+        Spinner cat=new Spinner(this);List<String> cats=Arrays.asList("Thợ cơ khí","Thợ điện","Kỹ sư công trình","May mặc");
+        cat.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,cats));cat.setSelection(Math.max(0,cats.indexOf(old.optString("cat"))));c.addView(cat);
+        EditText city=cityField(c,old.optString("city")),addr=field(c,"Địa chỉ cụ thể",old.optString("addr"),false);
+        EditText budget=field(c,"Ngân sách",old.optString("budget"),false),days=field(c,"Số công dự kiến",old.optString("days"),false);
+        EditText desc=field(c,"Mô tả công việc",old.optString("desc"),false);desc.setSingleLine(false);desc.setMinLines(4);
+        List<String> photos=new ArrayList<>();JSONArray arr=old.optJSONArray("photos");for(int i=0;arr!=null&&i<arr.length();i++)photos.add(arr.optString(i));
+        LinearLayout thumbs=column();c.addView(thumbs);Runnable[] render=new Runnable[1];
+        render[0]=()->{thumbs.removeAllViews();for(int i=0;i<photos.size();i++){final int n=i;
+            ImageView im=new ImageView(this);im.setScaleType(ImageView.ScaleType.CENTER_CROP);thumbs.addView(im,dp(100),dp(70));
+            loadAccountAvatar(im,photos.get(i));button(thumbs,"Xóa ảnh",false,()->{photos.remove(n);render[0].run();});}};
+        render[0].run();button(c,"Thêm ảnh dự án",false,()->{
+            if(photos.size()>=4){notice("Tối đa 4 ảnh.");return;}
+            pickPhotos(4-photos.size(),urls->{photos.addAll(urls);render[0].run();});
+        });
+        button(c,edit?"Lưu dự án":"Đăng dự án",true,()->{
+            if(val(title).isEmpty()||val(city).isEmpty()){notice("Nhập tên và tỉnh/thành dự án.");return;}
+            long id=edit?old.optLong("id"):(new java.security.SecureRandom().nextLong()&((1L<<52)-1))+1;
+            JSONObject payload=obj("id",id,"title",val(title),"cat",String.valueOf(cat.getSelectedItem()),"city",val(city),
+                "addr",val(addr),"budget",val(budget).isEmpty()?"Thỏa thuận":val(budget),"days",val(days),"desc",val(desc),
+                "photos",new JSONArray(photos),"chosen",old.optLong("chosen"));
+            request("job_save",obj("j",payload),r->{notice("Đã lưu dự án.");reload();},null);
+        });
+    }    private void serviceHome(){
         if(me==null){roleChooser();return;}
         screen("home","Tìm thợ");
         TextView eyebrow=label(content,"TÌM THỢ · DỊCH VỤ 24/7",15);eyebrow.setPadding(0,dp(10),0,0);
@@ -224,7 +363,7 @@ public class MainActivity extends Activity {
             public void onTextChanged(CharSequence s,int st,int b,int c){drawCatalog(results,s.toString());}
             public void afterTextChanged(android.text.Editable e){}
         });
-        if(role().equals("tho")||role().equals("sup"))button(content,role().equals("tho")?"Hồ sơ thợ của tôi":"Gian hàng của tôi",false,this::editProfile);
+        if(role().equals("biz"))button(content,"Dự án của tôi",false,()->jobs(true));
     }
     private void drawCatalog(LinearLayout parent,String query){
         parent.removeAllViews();String q=normalized(query.trim());int iconIndex=0;
@@ -355,7 +494,7 @@ public class MainActivity extends Activity {
     }
     private void loadAccountAvatar(ImageView image,String path){
         if(path==null || !path.matches("/api/img\\?id=[a-f0-9]{24}"))return;
-        network.execute(()->{
+        images.execute(()->{
             java.net.HttpURLConnection connection=null;
             try{
                 connection=(java.net.HttpURLConnection)new java.net.URL(BuildConfig.API_BASE+path).openConnection();
@@ -416,6 +555,8 @@ public class MainActivity extends Activity {
         accountRow(activity,"▢","Chợ","Xem gian hàng",this::market,false);
         accountRow(activity,"✉","Tin nhắn","Cuộc trò chuyện của bạn",this::chats,false);
         accountRow(activity,"♧","Thông báo","Tin nhắn và yêu cầu thuê",this::notifications,false);
+        if(role().equals("biz"))accountRow(activity,"▤","Dự án của tôi","Đăng và quản lý dự án",()->jobs(true),false);
+        else accountRow(activity,"▤","Tìm dự án","Xem dự án đang triển khai",()->jobs(false),false);
         LinearLayout security=accountSection("Tài khoản và bảo mật");
         accountRow(security,"◇","Đổi mật khẩu","",this::changePassword,false);
         accountRow(security,"ⓘ","Chính sách quyền riêng tư","",()->openPrivacy(),false);
@@ -448,7 +589,7 @@ public class MainActivity extends Activity {
     private void back(){if(me==null)auth(false,null);else home();}
     @Override public void onBackPressed(){if(!page.equals("home")&&!page.equals("auth"))back();else super.onBackPressed();}
     private void topBack(){button(content,"← Trang chính",false,this::back);}
-    private void services(){home();}
+    private void services(){serviceHome();}
     private void searchLocation(){
         screen("nearby","Thợ gần bạn");label(content,task,20);label(content,"Đang lấy vị trí…",16);
         locate(l->nearby(l.getLatitude(),l.getLongitude(),""),()->nearbyFallback());
@@ -518,7 +659,7 @@ public class MainActivity extends Activity {
     }
     private void loadGalleryImage(ImageView target,String path,Runnable done){
         if(!path.matches("/api/img\\?id=[a-f0-9]{24}"))return;
-        network.execute(()->{
+        images.execute(()->{
             java.net.HttpURLConnection c=null;
             try{
                 c=(java.net.HttpURLConnection)new java.net.URL(BuildConfig.API_BASE+path).openConnection();
@@ -537,71 +678,318 @@ public class MainActivity extends Activity {
             }catch(Exception ignored){}finally{if(c!=null)c.disconnect();}
         });
     }
+    private String initials(String name){
+        String n=name==null?"":name.trim();return n.isEmpty()?"?":n.substring(n.lastIndexOf(' ')+1,n.offsetByCodePoints(n.lastIndexOf(' ')+1,1));
+    }
+    private LinearLayout horizontal(){LinearLayout l=new LinearLayout(this);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
+    private TextView heading(LinearLayout parent,String text,int size){
+        TextView t=label(parent,text,size);t.setTypeface(null,Typeface.BOLD);return t;
+    }
+    private void gap(LinearLayout parent,int size){parent.addView(new View(this),1,dp(size));}
+    private void avatar(LinearLayout row,JSONObject w,int size){
+        FrameLayout frame=new FrameLayout(this);frame.setBackground(shape(0xfff7e9bd,size/2,0xffe8d6a3));frame.setClipToOutline(true);
+        TextView letter=textView(initials(w.optString("name")),size/3,gold,true);letter.setGravity(Gravity.CENTER);
+        frame.addView(letter,new FrameLayout.LayoutParams(-1,-1));
+        ImageView photo=new ImageView(this);photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        frame.addView(photo,new FrameLayout.LayoutParams(-1,-1));loadAccountAvatar(photo,w.optString("photo"));
+        row.addView(frame,dp(size),dp(size));
+    }
+    private String rateText(JSONObject w){return w.optBoolean("negot")||w.optString("rate").isEmpty()?"Giá thỏa thuận":w.optString("rate");}
+    private String availability(JSONObject w){return w.optBoolean("busy")||(w.optJSONArray("active")!=null&&w.optJSONArray("active").length()>0)?"Đang nhận việc":"Đang rảnh";}
+    private String stars(JSONObject w){
+        JSONArray reviews=w.optJSONArray("reviews");if(reviews==null||reviews.length()==0)return "★ 0.0 · 0 đánh giá";
+        double sum=0;for(int i=0;i<reviews.length();i++){JSONObject r=reviews.optJSONObject(i);if(r!=null)sum+=r.optInt("s");}
+        return String.format(Locale.US,"★ %.1f · %d đánh giá",sum/reviews.length(),reviews.length());
+    }
+    private void listText(LinearLayout c,String title,JSONArray values){
+        if(values==null||values.length()==0)return;
+        gap(c,10);heading(c,title,17);
+        List<String> items=new ArrayList<>();for(int i=0;i<values.length();i++)if(!values.optString(i).isEmpty())items.add(values.optString(i));
+        label(c,String.join(" · ",items),15);
+    }
     private void workerCard(JSONObject w){
-        LinearLayout c=card();boolean shop=w.optString("kind").equals("shop");
-        TextView name=label(c,w.optString("name"),20);name.setTypeface(null,Typeface.BOLD);
-        label(c,w.optString("cat")+" · "+w.optString("city"),15);
-        if(!w.isNull("distanceKm"))label(c,"Cách khoảng "+w.optString("distanceKm")+" km",15);
-        label(c,w.optString("bio"),16);photoPreview(c,w);
-        if(shop){
-            label(c,"Địa chỉ: "+w.optString("addr"),15);String phone=w.optString("phone");
-            if(!phone.isEmpty()){
-                label(c,"Điện thoại: "+phone,15);
-                button(c,"Gọi",false,()->{try{startActivity(new Intent(Intent.ACTION_DIAL,Uri.parse("tel:"+Uri.encode(phone))));}catch(Exception e){notice("Không mở được ứng dụng gọi điện.");}});
-            }
+        boolean shop=w.optString("kind").equals("shop");
+        LinearLayout c=card(),row=horizontal();c.addView(row);avatar(row,w,62);
+        LinearLayout copy=column();copy.setPadding(dp(12),0,0,0);row.addView(copy,new LinearLayout.LayoutParams(0,-2,1));
+        heading(copy,w.optString("name"),19);label(copy,w.optString("cat")+" · "+w.optString("city"),15);
+        if(!shop){
+            String distance=w.isNull("distanceKm")?"Cùng khu vực":"Cách bạn khoảng "+w.optString("distanceKm")+" km";
+            label(c,"📍 "+distance+" · "+availability(w),15);label(c,stars(w),16);
+            listText(c,"Nhóm dịch vụ",w.optJSONArray("serviceSkills"));
+            listText(c,"Công việc nhận",w.optJSONArray("serviceTasks"));
+        }else{
+            listText(c,"Sản phẩm chính",w.optJSONArray("skills"));
+            if(!w.optString("addr").isEmpty())label(c,"📍 "+w.optString("addr"),15);
         }
-        if(!role().equals("tho")){
-            button(c,shop?"Nhắn tin hỏi giá":"Nhắn tin",true,()->request("conv_add",obj("worker",w.optLong("id")),r->chat(r.optString("id")),null));
-            if(!shop&&w.optJSONArray("serviceModes")!=null)button(c,"Thuê thợ",false,()->new AlertDialog.Builder(this)
-                .setMessage("Xác nhận thuê "+w.optString("name")+"?").setNegativeButton("Hủy",null)
+        if(!w.optString("bio").isEmpty())label(c,w.optString("bio"),15);
+        if(shop)photoPreview(c,w);
+        button(c,shop?"Xem thông tin nhà phân phối":"Xem hồ sơ",false,()->detailProfile(w));
+        if(shop&&!role().equals("tho"))button(c,"Nhắn tin hỏi giá",true,()->openConversation(w));
+    }
+    private void openConversation(JSONObject w){
+        request("conv_add",obj("worker",w.optLong("id")),r->chat(r.optString("id")),null);
+    }
+    private void callWorker(JSONObject w){
+        if(w.optString("kind").equals("shop")){dial(w.optString("phone"));return;}
+        request("worker_call",obj("worker",w.optLong("id")),r->dial(r.optString("phone")),null);
+    }
+    private void dial(String phone){
+        String safe=phone.replaceAll("[^0-9+]","");
+        if(safe.isEmpty()){notice("Chưa có số điện thoại liên hệ.");return;}
+        try{startActivity(new Intent(Intent.ACTION_DIAL,Uri.parse("tel:"+safe)));}
+        catch(RuntimeException e){notice("Không mở được ứng dụng gọi điện.");}
+    }
+    private void detailProfile(JSONObject w){
+        boolean shop=w.optString("kind").equals("shop");
+        screen("detail:"+w.optLong("id"),shop?"Thông tin nhà phân phối":"Hồ sơ thợ");
+        button(content,"← Quay lại",false,()->{if(w.optString("email").equals(me.optString("id")))myHub();else if(shop)market();else if(!group.isEmpty())searchLocation();else home();});
+        LinearLayout c=card(),row=horizontal();c.addView(row);avatar(row,w,82);
+        LinearLayout copy=column();copy.setPadding(dp(12),0,0,0);row.addView(copy,new LinearLayout.LayoutParams(0,-2,1));
+        heading(copy,w.optString("name"),22);label(copy,w.optString("cat"),15);
+        label(copy,"📍 "+w.optString("city")+(shop?"":" · "+w.optInt("exp")+" năm kinh nghiệm"),15);
+        if(!shop)label(copy,stars(w),15);
+        if(shop){label(c,"Địa chỉ: "+w.optString("addr"),16);mapButton(c,w.optString("addr")+", "+w.optString("city"));}
+        else{
+            heading(c,rateText(w),19);label(c,availability(w),15);
+            String info=w.optString("gender")+(w.optString("byear").isEmpty()?"":" · Sinh năm "+w.optString("byear"));
+            if(!info.trim().isEmpty())label(c,info,15);
+            if(w.optBoolean("pub")&&!w.optString("cmail").isEmpty())label(c,w.optString("cmail"),15);
+        }
+        if(!role().equals("tho")&&!w.optString("email").equals(me.optString("id"))){
+            button(c,shop?"Nhắn tin hỏi giá":"Nhắn tin",true,()->openConversation(w));
+            button(c,"Gọi điện",false,()->callWorker(w));
+            if(!shop&&!w.optBoolean("busy"))button(c,"Thuê thợ",false,()->new AlertDialog.Builder(this)
+                .setTitle("Thuê thợ").setMessage("Xác nhận thuê "+w.optString("name")+"?").setNegativeButton("Hủy",null)
                 .setPositiveButton("Thuê",(d,n)->request("hire_start",obj("worker",w.optLong("id")),r->chat(r.optString("conv")),null)).show());
         }
+        if(!w.optString("bio").isEmpty()){LinearLayout bio=card();heading(bio,"Giới thiệu",18);label(bio,w.optString("bio"),16);}
+        LinearLayout skills=card();heading(skills,shop?"Sản phẩm chính":"Kỹ năng & việc có thể nhận",18);
+        listText(skills,"",w.optJSONArray("skills"));if(!shop){listText(skills,"Nhóm dịch vụ",w.optJSONArray("serviceSkills"));listText(skills,"Công việc",w.optJSONArray("serviceTasks"));}
+        if(!shop)for(String[] section:new String[][]{{"work","Kinh nghiệm làm việc"},{"edu","Học vấn"},{"cert","Chứng chỉ"},{"award","Giải thưởng"}}){
+            JSONArray arr=w.optJSONArray(section[0]);if(arr==null||arr.length()==0)continue;
+            LinearLayout part=card();heading(part,section[1],18);
+            for(int i=0;i<arr.length();i++){JSONObject item=arr.optJSONObject(i);if(item==null)continue;
+                List<String> lines=new ArrayList<>();
+                for(String key:new String[]{"co","school","name","text","role","major","from","to","year","by","desc"})
+                    if(!item.optString(key).isEmpty())lines.add(item.optString(key));
+                label(part,String.join(" · ",lines),15);
+            }
+        }
+        List<String> photos=photoPaths(w);if(!photos.isEmpty()){
+            LinearLayout albums=card();heading(albums,shop?"Ảnh cửa hàng":"Công trình đã làm",18);photoPreview(albums,w);
+            button(albums,"Xem tất cả "+photos.size()+" ảnh",false,()->showGallery(w.optString("name"),photos,0));
+        }
+        if(!shop){
+            LinearLayout reviews=card();heading(reviews,"Đánh giá",18);label(reviews,stars(w),16);
+            JSONArray rs=w.optJSONArray("reviews");
+            for(int i=0;rs!=null&&i<rs.length();i++){JSONObject r=rs.optJSONObject(i);if(r==null)continue;
+                gap(reviews,6);heading(reviews,r.optString("n")+" · ★ "+r.optInt("s"),15);
+                label(reviews,r.optString("t"),15);if(r.optBoolean("v"))label(reviews,"✔ Đã xác thực",14);
+                if(!r.optString("img").isEmpty()){ImageView img=new ImageView(this);img.setScaleType(ImageView.ScaleType.CENTER_CROP);reviews.addView(img,dp(90),dp(70));loadAccountAvatar(img,r.optString("img"));}
+            }
+            if(!role().equals("tho")&&!w.optString("email").equals(me.optString("id")))button(reviews,"Viết đánh giá",true,()->reviewDialog(w));
+        }
+    }
+    private void mapButton(LinearLayout c,String address){
+        button(c,"Xem trên bản đồ",false,()->openUrl("https://www.google.com/maps/search/?api=1&query="+Uri.encode(address)));
+    }
+    private void openUrl(String url){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(RuntimeException e){notice("Không mở được liên kết.");}}
+    private void reviewDialog(JSONObject w){
+        LinearLayout form=column();form.setPadding(dp(16),dp(8),dp(16),dp(12));
+        RatingBar rating=new RatingBar(this);rating.setNumStars(5);rating.setStepSize(1);rating.setRating(5);form.addView(rating);
+        EditText body=field(form,"Chia sẻ trải nghiệm","",false);final String[] photo={""};TextView status=label(form,"",14);
+        button(form,"Thêm ảnh minh chứng",false,()->pickPhotos(1,urls->{photo[0]=urls.get(0);status.setText("Đã chọn ảnh.");}));
+        new AlertDialog.Builder(this).setTitle("Viết đánh giá").setView(form).setNegativeButton("Hủy",null)
+            .setPositiveButton("Gửi",(d,n)->{
+                if(val(body).isEmpty()){notice("Vui lòng nhập nội dung đánh giá.");return;}
+                request("review_add",obj("worker",w.optLong("id"),"stars",(int)rating.getRating(),"body",val(body),"img",photo[0]),r->reloadDetail(w),null);
+            }).show();
+    }
+    private void reloadDetail(JSONObject w){
+        request("load",obj(),r->{data=r;me=r.optJSONObject("me");JSONArray workers=r.optJSONArray("workers");JSONObject fresh=w;
+            for(int i=0;workers!=null&&i<workers.length();i++){JSONObject x=workers.optJSONObject(i);if(x!=null&&x.optLong("id")==w.optLong("id"))fresh=x;}
+            detailProfile(fresh);},null);
+    }    private static final String[] CITIES={"Hà Nội","Hồ Chí Minh","Hải Phòng","Đà Nẵng","Cần Thơ","Huế","Tuyên Quang","Lào Cai","Thái Nguyên","Phú Thọ","Bắc Ninh","Hưng Yên","Ninh Bình","Quảng Trị","Quảng Ngãi","Gia Lai","Khánh Hòa","Lâm Đồng","Đắk Lắk","Đồng Nai","Tây Ninh","Vĩnh Long","Đồng Tháp","Cà Mau","An Giang","Cao Bằng","Lạng Sơn","Quảng Ninh","Điện Biên","Lai Châu","Sơn La","Thanh Hóa","Nghệ An","Hà Tĩnh"};
+    private EditText cityField(LinearLayout parent,String value){
+        AutoCompleteTextView e=new AutoCompleteTextView(this);e.setSingleLine(true);e.setHint("Chọn hoặc gõ tỉnh/thành");e.setText(value);
+        e.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_dropdown_item_1line,CITIES));e.setThreshold(1);
+        e.setPadding(dp(12),0,dp(12),0);e.setBackground(shape(Color.WHITE,10,0xffe5d9bd));
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(48));p.topMargin=dp(8);parent.addView(e,p);
+        e.setOnClickListener(v->e.showDropDown());return e;
     }
     private void market(){
-        screen("market","Chợ");TextView title=label(content,"Chợ vật liệu",24);title.setTypeface(null,Typeface.BOLD);
-        label(content,"Xem gian hàng và ảnh vật tư của nhà phân phối.",16);
-        JSONArray w=data.optJSONArray("workers");
-        if(w==null)return;for(int i=0;i<w.length();i++){JSONObject x=w.optJSONObject(i);if(x!=null&&x.optString("kind").equals("shop"))workerCard(x);}
+        screen("market","Chợ");heading(content,"Chợ vật liệu xây dựng",24);
+        label(content,"Khám phá nhà phân phối, sản phẩm và khu vực phục vụ.",16);
+        EditText query=field(content,"Tìm cửa hàng, vật liệu, khu vực…","",false);
+        String[] cats={"Tất cả loại vật liệu","Sắt thép","Xi măng, gạch, cát đá","Sơn và chống thấm","Thiết bị vệ sinh","Điện, dây cáp","Ống nước, phụ kiện","Gỗ, nội thất","Kính, nhôm","Vật liệu khác"};
+        Spinner cat=new Spinner(this);cat.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,cats));content.addView(cat);
+        EditText city=cityField(content,"");city.setHint("Tất cả tỉnh/thành");
+        LinearLayout results=column();content.addView(results);
+        Runnable draw=()->{
+            results.removeAllViews();JSONArray a=data.optJSONArray("workers");int count=0;
+            for(int i=0;a!=null&&i<a.length();i++){
+                JSONObject w=a.optJSONObject(i);if(w==null||!w.optString("kind").equals("shop"))continue;
+                if(cat.getSelectedItemPosition()>0&&!w.optString("cat").equals(String.valueOf(cat.getSelectedItem())))continue;
+                if(!val(city).isEmpty()&&!normalized(w.optString("city")).contains(normalized(val(city))))continue;
+                if(!normalized(w.optString("name")+" "+w.optString("cat")+" "+w.optString("city")+" "+w.optString("bio")+" "+w.optString("skills")).contains(normalized(val(query))))continue;
+                LinearLayout c=column();c.setPadding(dp(14),dp(12),dp(14),dp(12));c.setBackground(shape(Color.WHITE,16,0xffe5d9bd));
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(10);results.addView(c,lp);
+                LinearLayout row=horizontal();c.addView(row);avatar(row,w,60);LinearLayout copy=column();copy.setPadding(dp(10),0,0,0);row.addView(copy);
+                heading(copy,w.optString("name"),18);label(copy,w.optString("cat"),15);
+                listText(c,"Sản phẩm chính",w.optJSONArray("skills"));if(!w.optString("bio").isEmpty())label(c,w.optString("bio"),15);
+                photoPreview(c,w);label(c,"📍 "+w.optString("addr")+" · "+w.optString("city"),15);
+                button(c,"Xem thông tin nhà phân phối",false,()->detailProfile(w));
+                if(!role().equals("tho"))button(c,"Nhắn tin hỏi giá",true,()->openConversation(w));count++;
+            }
+            if(count==0)label(results,"Chưa có nhà phân phối phù hợp. Thử đổi bộ lọc.",16);
+        };
+        android.text.TextWatcher watch=new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int st,int c,int a){}
+            public void onTextChanged(CharSequence s,int st,int b,int c){draw.run();}
+            public void afterTextChanged(android.text.Editable e){}
+        };
+        query.addTextChangedListener(watch);city.addTextChangedListener(watch);
+        cat.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+            public void onItemSelected(android.widget.AdapterView<?> p,View v,int n,long id){draw.run();}
+            public void onNothingSelected(android.widget.AdapterView<?> p){}
+        });draw.run();
     }
     private void chats(){
-        screen("chats","Tin nhắn");
-        request("chats",obj(),r->{JSONArray a=r.optJSONArray("convs");if(a==null)return;
-            for(int i=0;i<a.length();i++){JSONObject c=a.optJSONObject(i);if(c==null)continue;
-                button(content,role().equals("tho")?c.optString("ownerName"):c.optString("workerName"),false,()->chat(c.optString("id")));}},null);
+        screen("chats","Tin nhắn");heading(content,"Tin nhắn",24);
+        request("chats",obj(),r->{
+            JSONArray a=r.optJSONArray("convs");
+            if(a==null||a.length()==0){LinearLayout empty=card();heading(empty,"💬 Chưa có đoạn hội thoại nào",18);
+                label(empty,"Khi có người phản hồi, cuộc trò chuyện sẽ hiển thị tại đây.",15);return;}
+            List<JSONObject> rows=new ArrayList<>();
+            for(int i=0;i<a.length();i++)if(a.optJSONObject(i)!=null)rows.add(a.optJSONObject(i));
+            rows.sort((x,y)->Long.compare(lastTime(y),lastTime(x)));
+            for(JSONObject c:rows){
+                boolean worker=role().equals("tho");String name=c.optString(worker?"ownerName":"workerName");
+                LinearLayout panel=card(),row=horizontal();panel.addView(row);
+                avatar(row,obj("name",name),46);LinearLayout copy=column();copy.setPadding(dp(12),0,0,0);
+                row.addView(copy,new LinearLayout.LayoutParams(0,-2,1));heading(copy,name,17);
+                JSONArray ms=c.optJSONArray("msgs");JSONObject last=ms!=null&&ms.length()>0?ms.optJSONObject(ms.length()-1):null;
+                label(copy,last==null?"Chưa có tin nhắn":last.has("offer")?"Đề nghị thuê: "+last.optJSONObject("offer").optString("job"):
+                    last.optString("t").isEmpty()?"Đã gửi tệp đính kèm":last.optString("t"),15);
+                panel.setOnClickListener(v->chat(c.optString("id")));
+            }
+        },null);
     }
+    private long lastTime(JSONObject c){
+        JSONArray m=c.optJSONArray("msgs");JSONObject last=m==null||m.length()==0?null:m.optJSONObject(m.length()-1);
+        return last==null?0:last.optLong("ts");
+    }
+    private LinearLayout chatMessages;
+    private EditText chatInput;
+    private String chatSignature="";
+    private boolean chatLoading;
+    private final Runnable chatTick=new Runnable(){public void run(){
+        if(!page.startsWith("chat:")||isFinishing()||isDestroyed())return;
+        pollChat(page.substring(5));main.postDelayed(this,8000);
+    }};
     private void chat(String id){
-        screen("chat:"+id,"Cuộc trò chuyện");button(content,"← Tin nhắn",false,this::chats);
-        request("chats",obj(),r->{JSONArray a=r.optJSONArray("convs");JSONObject cv=null;
-            if(a!=null)for(int i=0;i<a.length();i++){JSONObject x=a.optJSONObject(i);if(x!=null&&id.equals(x.optString("id")))cv=x;}
-            if(cv==null){label(content,"Không tìm thấy cuộc trò chuyện.",16);return;}
-            JSONArray msgs=cv.optJSONArray("msgs");if(msgs!=null)for(int i=0;i<msgs.length();i++){
-                JSONObject m=msgs.optJSONObject(i);if(m==null)continue;
-                LinearLayout c=card();label(c,m.optString("f").equals("o")?"Khách hàng":"Thợ",14);
-                label(c,m.optString("t"),16);
-                JSONObject offer=m.optJSONObject("offer");
-                if(offer!=null){
-                    label(c,"Công việc · "+offer.optString("st"),16);
-                    if(offer.optString("kind").equals("hire")&&offer.optString("st").equals("active")&&!role().equals("tho")){
-                        long message=m.optLong("id");
-                        button(c,"Hoàn thành",true,()->rateHire(message,id));
-                        button(c,"Hủy lượt thuê",false,()->new AlertDialog.Builder(this).setMessage("Hủy lượt thuê này?")
-                            .setNegativeButton("Quay lại",null).setPositiveButton("Hủy thuê",(d,n)->
-                                request("hire_end",obj("msg",message,"result","cancel"),z->chat(id),null)).show());
-                    }
+        main.removeCallbacks(chatTick);chatSignature="";chatLoading=false;
+        screen("chat:"+id,"Cuộc trò chuyện");
+        button(content,"← Tin nhắn",false,this::chats);
+        chatMessages=column();content.addView(chatMessages);
+        LinearLayout composer=column();composer.setPadding(dp(12),dp(6),dp(12),dp(10));composer.setBackgroundColor(Color.WHITE);
+        LinearLayout line=horizontal();composer.addView(line);
+        Button image=new Button(this);image.setText("🖼");image.setContentDescription("Gửi ảnh");line.addView(image,dp(48),dp(48));
+        image.setOnClickListener(v->pickPhotos(1,urls->request("msg_add",obj("conv",id,"body","","attachment",obj("type","image","url",urls.get(0))),r->refreshChat(id),null)));
+        Button location=new Button(this);location.setText("📍");location.setContentDescription("Gửi vị trí");line.addView(location,dp(48),dp(48));
+        location.setOnClickListener(v->locate(l->request("msg_add",obj("conv",id,"body","","attachment",
+            obj("type","location","lat",l.getLatitude(),"lng",l.getLongitude())),r->refreshChat(id),null),
+            ()->notice("Chưa lấy được vị trí để chia sẻ.")));
+        chatInput=new EditText(this);chatInput.setHint("Aa");chatInput.setTextSize(16);chatInput.setMaxLines(4);
+        chatInput.setBackground(shape(0xfff5f3ed,14,0xffe5d9bd));chatInput.setPadding(dp(10),dp(8),dp(10),dp(8));
+        line.addView(chatInput,new LinearLayout.LayoutParams(0,-2,1));
+        Button send=new Button(this);send.setText("Gửi");send.setAllCaps(false);line.addView(send,dp(64),dp(48));
+        send.setOnClickListener(v->{
+            String body=val(chatInput);if(body.isEmpty())return;send.setEnabled(false);
+            request("msg_add",obj("conv",id,"body",body),r->{if(val(chatInput).equals(body))chatInput.setText("");
+                send.setEnabled(true);refreshChat(id);},()->send.setEnabled(true));
+        });
+        root.addView(composer,-1,-2);refreshChat(id);main.postDelayed(chatTick,8000);
+    }
+    private void pollChat(String id){
+        if(chatLoading)return;
+        network.execute(()->{try{
+            JSONObject r=api.call("chat_poll",obj());String sig=r.optString("sig");
+            main.post(()->{if(page.equals("chat:"+id)&&!sig.equals(chatSignature))refreshChat(id);});
+        }catch(Exception ignored){}});
+    }
+    private void refreshChat(String id){
+        if(chatLoading)return;chatLoading=true;
+        String origin="chat:"+id;
+        network.execute(()->{try{
+            JSONObject r=api.call("chats",obj());
+            main.post(()->{chatLoading=false;if(!page.equals(origin))return;
+                chatSignature=r.optString("sig");JSONArray a=r.optJSONArray("convs");JSONObject cv=null;
+                for(int i=0;a!=null&&i<a.length();i++){JSONObject x=a.optJSONObject(i);if(x!=null&&id.equals(x.optString("id"))){cv=x;break;}}
+                if(cv==null){chatMessages.removeAllViews();label(chatMessages,"Không tìm thấy cuộc trò chuyện.",16);return;}
+                drawChat(id,cv);
+            });
+        }catch(Exception e){main.post(()->{chatLoading=false;if(page.equals(origin)&&chatMessages.getChildCount()==0)notice("Không tải được tin nhắn. Hãy thử lại.");});}});
+    }
+    private void drawChat(String id,JSONObject cv){
+        boolean atBottom=scroll.getChildCount()==0||scroll.getScrollY()+scroll.getHeight()>=content.getHeight()-dp(100);
+        chatMessages.removeAllViews();boolean worker=role().equals("tho");
+        String contact=cv.optString(worker?"ownerName":"workerName");
+        TextView h=heading(chatMessages,contact,21);
+        if(!worker){long wid=cv.optLong("worker");h.setOnClickListener(v->openWorkerId(wid));
+            button(chatMessages,"Xem hồ sơ",false,()->openWorkerId(wid));}
+        JSONArray ms=cv.optJSONArray("msgs");long newest=0;
+        if(ms==null||ms.length()==0)label(chatMessages,"Hãy gửi lời chào đầu tiên 👋",15);
+        for(int i=0;ms!=null&&i<ms.length();i++){
+            JSONObject m=ms.optJSONObject(i);if(m==null)continue;newest=Math.max(newest,m.optLong("ts"));
+            boolean mine=m.optString("f").equals(worker?"w":"o");
+            LinearLayout line=horizontal();line.setGravity(mine?Gravity.END:Gravity.START);chatMessages.addView(line,-1,-2);
+            LinearLayout bubble=column();bubble.setPadding(dp(12),dp(8),dp(12),dp(8));
+            bubble.setBackground(shape(mine?0xffffebae:Color.WHITE,14,0xffe4d9bf));
+            LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,-2);bp.setMargins(dp(6),dp(5),dp(6),dp(5));line.addView(bubble,bp);
+            if(!m.optString("t").isEmpty())label(bubble,m.optString("t"),16);
+            JSONObject att=m.optJSONObject("attachment");
+            if(att!=null&&att.optString("type").equals("image")){
+                String url=att.optString("url");ImageView im=new ImageView(this);im.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                bubble.addView(im,dp(160),dp(120));loadAccountAvatar(im,url);
+                im.setOnClickListener(v->showGallery("Ảnh đã gửi",Collections.singletonList(url),0));
+            }else if(att!=null&&att.optString("type").equals("location")){
+                double lat=att.optDouble("lat"),lng=att.optDouble("lng");
+                if(Double.isFinite(lat)&&Double.isFinite(lng))button(bubble,"📍 Mở vị trí trên bản đồ",false,()->openUrl("https://www.google.com/maps?q="+lat+","+lng));
+            }
+            JSONObject offer=m.optJSONObject("offer");if(offer!=null){
+                heading(bubble,offer.optString("kind").equals("hire")?"🤝 Đã thuê thợ":"📩 Đề nghị thuê",16);
+                label(bubble,offer.optString("job")+" · "+offer.optString("st"),15);
+                if(!offer.optString("price").isEmpty())label(bubble,"Giá: "+offer.optString("price"),15);
+                long msg=m.optLong("id");String st=offer.optString("st");
+                if(offer.optString("kind").equals("hire")&&st.equals("active")&&!worker){
+                    button(bubble,"Hoàn thành",true,()->rateHire(msg,id));
+                    button(bubble,"Hủy lượt thuê",false,()->new AlertDialog.Builder(this).setMessage("Hủy lượt thuê này?")
+                        .setNegativeButton("Quay lại",null).setPositiveButton("Hủy thuê",(d,n)->request("hire_end",obj("msg",msg,"result","cancel"),r->refreshChat(id),null)).show());
+                }else if(st.equals("pending")&&worker){
+                    button(bubble,"Nhận việc",true,()->request("offer_set",obj("msg",msg,"st","ok"),r->refreshChat(id),null));
+                    button(bubble,"Từ chối",false,()->request("offer_set",obj("msg",msg,"st","no"),r->refreshChat(id),null));
+                }else if(st.equals("ok")&&!worker){
+                    button(bubble,"Hoàn thành",true,()->rateHire(msg,id));
+                    button(bubble,"Hủy đơn",false,()->request("hire_end",obj("msg",msg,"result","cancel"),r->refreshChat(id),null));
                 }
             }
-            EditText input=field(content,"Nhập tin nhắn","",false);
-            button(content,"Gửi",true,()->{if(!val(input).isEmpty())request("msg_add",obj("conv",id,"body",val(input)),z->chat(id),null);});
-            button(content,"Làm mới tin nhắn",false,()->chat(id));
-        },null);
+            if(m.optLong("ts")>0)label(bubble,android.text.format.DateFormat.getTimeFormat(this).format(new Date(m.optLong("ts"))),12);
+        }
+        if(newest>0){long ts=newest;network.execute(()->{try{api.call("conv_seen",obj("id",id,"ts",ts));}catch(Exception ignored){}});}
+        if(atBottom||ms==null||ms.length()<2)scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+    }
+    private void openWorkerId(long id){
+        JSONArray workers=data.optJSONArray("workers");
+        for(int i=0;workers!=null&&i<workers.length();i++){JSONObject w=workers.optJSONObject(i);if(w!=null&&w.optLong("id")==id){detailProfile(w);return;}}
+        notice("Hồ sơ hiện không còn hiển thị.");
     }
     private void rateHire(long message,String id){
         String[] stars={"1 sao","2 sao","3 sao","4 sao","5 sao"};
-        new AlertDialog.Builder(this).setTitle("Đánh giá để hoàn thành")
-            .setItems(stars,(d,n)->request("hire_end",obj("msg",message,"result","done","stars",n+1),z->chat(id),null))
+        new AlertDialog.Builder(this).setTitle("Đánh giá để hoàn thành").setItems(stars,(d,n)->
+            request("hire_end",obj("msg",message,"result","done","stars",n+1),z->refreshChat(id),null))
             .setNegativeButton("Đóng",null).show();
-    }
-    private void notifications(){
+    }    private void notifications(){
         screen("notifications","Thông báo");topBack();
         request("notifications_list",obj(),r->{JSONArray a=r.optJSONArray("items");if(a==null)return;
             for(int i=0;i<a.length();i++){JSONObject x=a.optJSONObject(i);if(x==null)continue;LinearLayout c=card();
@@ -690,119 +1078,202 @@ public class MainActivity extends Activity {
     private void failLocation(){
         locationAction=null;Runnable f=locationFailure;locationFailure=null;if(f!=null)f.run();
     }
+    private EditText multiField(LinearLayout c,String hint,String value){
+        EditText e=field(c,hint,value,false);e.setSingleLine(false);e.setMinLines(3);e.setGravity(Gravity.TOP);
+        e.setPadding(dp(12),dp(10),dp(12),dp(10));e.setLayoutParams(new LinearLayout.LayoutParams(-1,-2));return e;
+    }
+    private CheckBox check(LinearLayout c,String text,boolean selected){
+        CheckBox b=new CheckBox(this);b.setText(text);b.setTextColor(ink);b.setChecked(selected);c.addView(b);return b;
+    }
+    private JSONArray copyArray(JSONArray a){
+        try{return new JSONArray(a==null?"[]":a.toString());}catch(JSONException e){return new JSONArray();}
+    }
     private void editProfile(){
-        boolean shop=role().equals("sup");JSONObject found=null;
-        JSONArray workers=data.optJSONArray("workers");
-        if(workers!=null)for(int i=0;i<workers.length();i++){
-            JSONObject w=workers.optJSONObject(i);
-            if(w!=null&&w.optString("email").equals(me.optString("id")))found=w;
-        }
+        boolean shop=role().equals("sup");JSONObject found=myWorker();
         final JSONObject w=found==null?obj():found;
-        screen("profile-edit",shop?"Gian hàng của tôi":"Hồ sơ thợ");topBack();
+        screen("profile-edit",shop?"Gian hàng của tôi":"Thông tin của tôi");
+        button(content,"← Quay lại",false,this::myHub);heading(content,shop?"Sửa gian hàng":found==null?"Tạo hồ sơ thợ của bạn":"Thông tin của tôi",23);
         LinearLayout c=card();
-        final String[] profilePhoto={w.optString("photo")};
-        final JSONArray albums;
-        try{albums=new JSONArray(w.optJSONArray("albums")==null?"[]":w.optJSONArray("albums").toString());}
-        catch(JSONException e){notice("Không đọc được album.");return;}
+        final String[] photo={w.optString("photo").isEmpty()?me.optString("logo"):w.optString("photo")};
         ImageView avatar=new ImageView(this);avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        avatar.setBackground(shape(0xffe7eef7,12,0));avatar.setClipToOutline(true);c.addView(avatar,dp(84),dp(84));
-        loadAccountAvatar(avatar,profilePhoto[0]);
-        button(c,"Đổi ảnh đại diện",false,()->pickPhotos(1,urls->{profilePhoto[0]=urls.get(0);loadAccountAvatar(avatar,profilePhoto[0]);}));
-        EditText name=field(c,shop?"Tên gian hàng":"Họ tên",w.optString("name",me.optString("name")),false);
-        EditText phone=field(c,"Số điện thoại",w.optString("phone"),false);
-        EditText city=field(c,"Tỉnh/thành",w.optString("city"),false);
-        EditText addr=field(c,"Địa chỉ",w.optString("addr"),false);
-        EditText bio=field(c,"Giới thiệu",w.optString("bio"),false);
-        EditText rate=field(c,"Giá nhận việc",w.optString("rate"),false);
-        CheckBox published=new CheckBox(this);published.setText("Cho phép hiển thị hồ sơ");published.setChecked(w.optBoolean("pub"));c.addView(published);
-        Spinner categories=new Spinner(this);List<String> cats=new ArrayList<>();
-        if(shop)Collections.addAll(cats,"Sắt thép","Xi măng, gạch, cát đá","Sơn và chống thấm","Thiết bị vệ sinh","Điện, dây cáp","Ống nước, phụ kiện","Gỗ, nội thất","Kính, nhôm","Vật liệu khác");
-        else for(int i=0;i<catalog.length();i++)cats.add(catalog.optJSONObject(i).optString("name"));
-        categories.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,cats));
-        categories.setSelection(Math.max(0,cats.indexOf(w.optString("cat"))));c.addView(categories);
-        Map<String,CheckBox> checks=new LinkedHashMap<>();
+        avatar.setBackground(shape(0xffe7eef7,18,0));avatar.setClipToOutline(true);c.addView(avatar,dp(96),dp(96));
+        loadAccountAvatar(avatar,photo[0]);
+        button(c,"Đổi ảnh đại diện",false,()->pickPhotos(1,urls->{photo[0]=urls.get(0);loadAccountAvatar(avatar,photo[0]);}));
+        EditText name=field(c,shop?"Tên doanh nghiệp / cửa hàng":"Họ và tên",w.optString("name",me.optString("name")),false);
+        gap(c,10);heading(c,shop?"Thông tin liên hệ":"Thông tin cơ bản",18);
+        EditText city=cityField(c,w.optString("city"));
+        EditText phone=field(c,shop?"Số điện thoại":"Số điện thoại (ẩn khỏi hồ sơ)",w.optString("phone"),false);
+        EditText address=shop?field(c,"Địa chỉ cụ thể",w.optString("addr"),false):null;
+        EditText email=shop?null:field(c,"Email",w.optString("cmail"),false);
+        EditText exp=shop?null:field(c,"Số năm kinh nghiệm",w.optString("exp"),false);
+        if(exp!=null)exp.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        Spinner gender=new Spinner(this);List<String> genders=Arrays.asList("—","Nam","Nữ","Khác");
+        EditText year=shop?null:field(c,"Năm sinh",w.optString("byear"),false);
+        CheckBox pub=shop?null:check(c,"Cho người thuê xem email trên hồ sơ (số điện thoại luôn được ẩn)",w.optBoolean("pub"));
+        CheckBox listed=shop?null:check(c,"Cho phép hiển thị hồ sơ công khai trên Google",w.optBoolean("listed"));
         if(!shop){
-            label(c,"Công việc có thể nhận",17);
-            Set<String> selected=new HashSet<>();JSONArray old=w.optJSONArray("serviceTasks");
-            if(old!=null)for(int i=0;i<old.length();i++)selected.add(old.optString(i));
-            for(int i=0;i<catalog.length();i++){
-                JSONObject g=catalog.optJSONObject(i);JSONArray sections=g.optJSONArray("sections");
-                for(int j=0;sections!=null&&j<sections.length();j++){
-                    JSONArray ts=sections.optJSONObject(j).optJSONArray("tasks");
-                    for(int k=0;ts!=null&&k<ts.length();k++){
-                        String t=ts.optJSONArray(k).optString(0);
-                        CheckBox box=new CheckBox(this);box.setText(t);box.setChecked(selected.contains(t));
-                        box.setTag(g.optString("name"));c.addView(box);checks.put(t,box);
-                    }
-                }
-            }
+            gender.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,genders));
+            gender.setSelection(Math.max(0,genders.indexOf(w.optString("gender"))));c.addView(gender);
+            year.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
         }
-        label(c,"Album ảnh",18);
-        LinearLayout albumList=column();c.addView(albumList);
-        Runnable[] renderAlbums=new Runnable[1];renderAlbums[0]=()->{
-            albumList.removeAllViews();
-            for(int i=0;i<albums.length();i++){
-                JSONObject album=albums.optJSONObject(i);if(album==null)continue;
-                final int n=i;JSONArray photos=album.optJSONArray("photos");
-                label(albumList,album.optString("title")+" · "+(photos==null?0:photos.length())+" ảnh",15);
-                button(albumList,"Xóa album",false,()->new AlertDialog.Builder(this).setMessage("Xóa album khỏi hồ sơ?")
-                    .setNegativeButton("Hủy",null).setPositiveButton("Xóa",(d,k)->{albums.remove(n);renderAlbums[0].run();}).show());
-            }
-        };
-        renderAlbums[0].run();
-        button(c,"Thêm album ảnh",false,()->{
-            if(albums.length()>=20){notice("Tối đa 20 album.");return;}
-            LinearLayout form=column();form.setPadding(dp(16),0,dp(16),0);EditText title=field(form,"Tên album","",false);
-            new AlertDialog.Builder(this).setTitle("Tạo album").setView(form).setNegativeButton("Hủy",null)
-                .setPositiveButton("Chọn ảnh",(d,k)->{
-                    String albumTitle=val(title);if(albumTitle.isEmpty()){notice("Nhập tên album.");return;}
-                    pickPhotos(12,urls->{try{
-                        JSONArray photos=new JSONArray();for(String url:urls)photos.put(obj("src",url,"note",""));
-                        albums.put(obj("id","a"+UUID.randomUUID().toString().replace("-",""),"title",albumTitle,"photos",photos));
-                        renderAlbums[0].run();
-                    }catch(Exception e){notice("Không tạo được album.");}});
-                }).show();
-        });
+        EditText rate=null;CheckBox negotiable=null;EditText products=null;Spinner cat=new Spinner(this);
+        final Set<String> selected=new LinkedHashSet<>();JSONArray previous=w.optJSONArray("serviceTasks");
+        for(int i=0;previous!=null&&i<previous.length();i++)selected.add(previous.optString(i));
         final double[] coords={w.isNull("serviceLat")?Double.NaN:w.optDouble("serviceLat"),
-                w.isNull("serviceLng")?Double.NaN:w.optDouble("serviceLng")};
-        if(!shop)button(c,"📍 Đặt vị trí hoạt động",false,()->locate(l->{
-            coords[0]=l.getLatitude();coords[1]=l.getLongitude();
-            label(c,"Đã lấy vị trí",15);
-            network.execute(()->{
-                String cityName="";
-                try{
-                    List<Address> list=new Geocoder(this,new Locale("vi","VN")).getFromLocation(coords[0],coords[1],1);
-                    if(list!=null&&!list.isEmpty())cityName=list.get(0).getAdminArea();
-                }catch(Exception ignored){}
-                final String result=cityName;
-                main.post(()->{if(page.equals("profile-edit")&&result!=null&&!result.isEmpty())city.setText(result);});
-            });
-        },()->notice("Chưa lấy được vị trí. Bạn có thể nhập tỉnh/thành.")));
-        button(c,"Lưu hồ sơ",true,()->{
-            try{
-                JSONArray tasks=new JSONArray(),groups=new JSONArray(),modes=new JSONArray();
-                Set<String> gs=new LinkedHashSet<>();
-                for(Map.Entry<String,CheckBox> entry:checks.entrySet())if(entry.getValue().isChecked()){
-                    tasks.put(entry.getKey());gs.add((String)entry.getValue().getTag());
+            w.isNull("serviceLng")?Double.NaN:w.optDouble("serviceLng")};
+        if(shop){
+            List<String> cats=Arrays.asList("Sắt thép","Xi măng, gạch, cát đá","Sơn và chống thấm","Thiết bị vệ sinh","Điện, dây cáp","Ống nước, phụ kiện","Gỗ, nội thất","Kính, nhôm","Vật liệu khác");
+            cat.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,cats));cat.setSelection(Math.max(0,cats.indexOf(w.optString("cat"))));c.addView(cat);
+            List<String> skills=new ArrayList<>();JSONArray sk=w.optJSONArray("skills");for(int i=0;sk!=null&&i<sk.length();i++)skills.add(sk.optString(i));
+            products=field(c,"Sản phẩm chính, cách nhau dấu phẩy",String.join(", ",skills),false);
+        }else{
+            gap(c,10);heading(c,"Dịch vụ tôi nhận 24/7",18);
+            Spinner groups=new Spinner(this);List<String> names=new ArrayList<>();for(int i=0;i<catalog.length();i++)names.add(catalog.optJSONObject(i).optString("name"));
+            groups.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,names));c.addView(groups);
+            LinearLayout tasks=column();c.addView(tasks);TextView summary=label(c,"",15);
+            Runnable update=()->summary.setText("Đã chọn "+selected.size()+" công việc");
+            Runnable draw=()->{
+                tasks.removeAllViews();JSONObject g=catalog.optJSONObject(groups.getSelectedItemPosition());if(g==null)return;
+                JSONArray sections=g.optJSONArray("sections");
+                for(int i=0;sections!=null&&i<sections.length();i++){
+                    JSONObject section=sections.optJSONObject(i);heading(tasks,section.optString("name"),16);JSONArray ts=section.optJSONArray("tasks");
+                    for(int j=0;ts!=null&&j<ts.length();j++){String task=ts.optJSONArray(j).optString(0);
+                        CheckBox box=check(tasks,task,selected.contains(task));box.setOnCheckedChangeListener((v,on)->{if(on)selected.add(task);else selected.remove(task);update.run();});}
+                }update.run();
+            };
+            groups.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+                public void onItemSelected(android.widget.AdapterView<?> p,View v,int n,long id){draw.run();}
+                public void onNothingSelected(android.widget.AdapterView<?> p){}
+            });draw.run();
+            TextView loc=label(c,Double.isNaN(coords[0])?"Chưa đặt vị trí hoạt động":"Đã có vị trí hoạt động",15);
+            button(c,"📍 Đặt vị trí hoạt động",false,()->locate(l->{
+                coords[0]=l.getLatitude();coords[1]=l.getLongitude();loc.setText("Đã lấy vị trí. Lưu hồ sơ để ghi nhớ.");
+                network.execute(()->{try{
+                    List<Address> a=new Geocoder(this,new Locale("vi","VN")).getFromLocation(l.getLatitude(),l.getLongitude(),1);
+                    String area=a==null||a.isEmpty()?"":a.get(0).getAdminArea();
+                    if(area!=null&&!area.isEmpty())main.post(()->city.setText(area));
+                }catch(Exception ignored){}});
+            },()->notice("Chưa lấy được vị trí. Hãy chọn tỉnh/thành thủ công.")));
+            rate=field(c,"Giá nhận việc",w.optString("rate"),false);negotiable=check(c,"Thỏa thuận",w.optBoolean("negot"));
+        }
+        EditText bio=multiField(c,shop?"Giới thiệu gian hàng":"Giới thiệu / Mục tiêu nghề nghiệp",w.optString("bio"));
+        Map<String,JSONArray> cv=new LinkedHashMap<>();
+        if(!shop)for(String k:new String[]{"work","edu","cert","award","ref"})cv.put(k,copyArray(w.optJSONArray(k)));
+        if(!shop)for(String[] section:new String[][]{{"work","Kinh nghiệm làm việc"},{"edu","Học vấn & đào tạo"},{"cert","Chứng chỉ & bằng cấp"},{"award","Danh hiệu & giải thưởng"},{"ref","Người tham chiếu"}}){
+            gap(c,8);heading(c,section[1],18);LinearLayout list=column();c.addView(list);
+            renderCvEditor(list,section[0],cv.get(section[0]));
+            button(c,"＋ Thêm",false,()->editCvItem(section[0],cv.get(section[0]),-1,()->renderCvEditor(list,section[0],cv.get(section[0]))));
+        }
+        JSONArray albums=copyArray(w.optJSONArray("albums"));gap(c,8);heading(c,shop?"Hình ảnh gian hàng / sản phẩm":"Công trình đã làm",18);
+        LinearLayout albumList=column();c.addView(albumList);Runnable[] render=new Runnable[1];
+        render[0]=()->{
+            albumList.removeAllViews();for(int i=0;i<albums.length();i++){
+                JSONObject a=albums.optJSONObject(i);if(a==null)continue;final int n=i;JSONArray ps=a.optJSONArray("photos");
+                heading(albumList,a.optString("title")+" · "+(ps==null?0:ps.length())+" ảnh",16);
+                if(ps!=null&&ps.length()>0&&ps.optJSONObject(0)!=null){
+                    ImageView im=new ImageView(this);im.setScaleType(ImageView.ScaleType.CENTER_CROP);albumList.addView(im,dp(100),dp(72));
+                    loadAccountAvatar(im,ps.optJSONObject(0).optString("src"));
                 }
-                for(String g:gs)groups.put(g);
-                if(!shop){modes.put("service_247");if(tasks.length()==0){notice("Chọn ít nhất một công việc.");return;}}
-                String cat=shop?String.valueOf(categories.getSelectedItem()):gs.iterator().next();
-                JSONObject cv=obj("serviceModes",modes,"serviceSkills",groups,"serviceTasks",tasks);
-                for(String k:new String[]{"work","edu","cert","award"})
-                    if(w.optJSONArray(k)!=null)cv.put(k,w.optJSONArray(k));
-                if(w.has("workType"))cv.put("workType",w.optString("workType"));
-                if(!Double.isNaN(coords[0])&&!Double.isNaN(coords[1])){cv.put("serviceLat",coords[0]);cv.put("serviceLng",coords[1]);}
-                long id=w.optLong("id",0);if(id==0)id=(new java.security.SecureRandom().nextLong() & ((1L<<52)-1))+1;
-                JSONObject profile=obj("id",id,"name",val(name),"cat",cat,"city",val(city),"addr",val(addr),
-                    "bio",val(bio),"exp",w.optInt("exp"),"gender",w.optString("gender"),"byear",w.optString("byear"),"rate",val(rate),"negot",val(rate).isEmpty(),"photo",profilePhoto[0],
-                    "skills",w.optJSONArray("skills")==null?new JSONArray():w.optJSONArray("skills"),
-                    "pub",published.isChecked(),"listed",w.optBoolean("listed"),
-                    "albums",albums,"cv",cv);
-                request("worker_save",obj("w",profile,"c",obj("phone",val(phone),"cmail",w.optString("cmail"),
-                    "ref",w.optJSONArray("ref")==null?new JSONArray():w.optJSONArray("ref")),"s",obj()),
-                    r->{notice("Đã lưu hồ sơ.");reload();},null);
+                button(albumList,"Sửa album",false,()->editAlbum(albums,n,shop,render[0]));
+                button(albumList,"Xóa album",false,()->new AlertDialog.Builder(this).setMessage("Xóa album khỏi hồ sơ?")
+                    .setNegativeButton("Hủy",null).setPositiveButton("Xóa",(d,k)->{albums.remove(n);render[0].run();}).show());
+            }
+        };render[0].run();
+        button(c,"＋ Thêm album ảnh",false,()->{
+            if(albums.length()>=(shop?1:20)){notice(shop?"Sửa album hiện có để thêm ảnh.":"Đã đạt số album tối đa.");return;}
+            editAlbum(albums,-1,shop,render[0]);
+        });
+        final EditText finalRate=rate,finalProducts=products;final CheckBox finalNeg=negotiable;
+        button(c,found==null?(shop?"Mở gian hàng":"Tạo hồ sơ"):"Lưu thông tin",true,()->{
+            String digits=val(phone).replaceAll("\\D","");
+            if(val(name).isEmpty()||val(city).isEmpty()||digits.length()<8||digits.length()>15){notice("Nhập tên, tỉnh/thành và số điện thoại hợp lệ.");return;}
+            if(shop&&val(address).isEmpty()){notice("Nhập địa chỉ gian hàng.");return;}
+            if(!shop&&selected.isEmpty()){notice("Chọn ít nhất một công việc.");return;}
+            if(!shop&&!finalNeg.isChecked()&&val(finalRate).isEmpty()){notice("Nhập giá hoặc chọn Thỏa thuận.");return;}
+            try{
+                JSONArray tasks=new JSONArray(),groups=new JSONArray(),skills=new JSONArray();String primary="";
+                for(int i=0;!shop&&i<catalog.length();i++){
+                    JSONObject g=catalog.optJSONObject(i);boolean used=false;JSONArray secs=g.optJSONArray("sections");
+                    for(int j=0;secs!=null&&j<secs.length();j++){JSONArray ts=secs.optJSONObject(j).optJSONArray("tasks");
+                        for(int k=0;ts!=null&&k<ts.length();k++){String t=ts.optJSONArray(k).optString(0);if(selected.contains(t)){tasks.put(t);used=true;}}}
+                    if(used){groups.put(g.optString("name"));if(primary.isEmpty())primary=g.optString("name");}
+                }
+                if(shop){primary=String.valueOf(cat.getSelectedItem());for(String t:val(finalProducts).split(","))if(!t.trim().isEmpty())skills.put(t.trim());}
+                JSONObject cvJson=obj("workType",shop?"":"freelance","serviceModes",shop?new JSONArray():new JSONArray().put("service_247"),
+                    "serviceSkills",groups,"serviceTasks",tasks);
+                if(!shop&&!Double.isNaN(coords[0])&&!Double.isNaN(coords[1])){cvJson.put("serviceLat",coords[0]);cvJson.put("serviceLng",coords[1]);}
+                for(String k:new String[]{"work","edu","cert","award"})cvJson.put(k,shop?new JSONArray():cv.get(k));
+                long id=w.optLong("id",0);if(id==0)id=(new java.security.SecureRandom().nextLong()&((1L<<52)-1))+1;
+                JSONObject profile=obj("id",id,"name",val(name),"cat",primary,"city",val(city),"addr",shop?val(address):w.optString("addr"),
+                    "rate",shop?"":val(finalRate),"negot",!shop&&finalNeg.isChecked(),"exp",shop?0:parseInt(val(exp)),
+                    "gender",shop?"":gender.getSelectedItemPosition()==0?"":String.valueOf(gender.getSelectedItem()),
+                    "byear",shop?"":val(year),"bio",val(bio),"photo",photo[0],"skills",skills,"pub",shop||pub.isChecked(),
+                    "listed",!shop&&listed.isChecked(),"albums",albums,"cv",cvJson);
+                request("worker_save",obj("w",profile,"c",obj("phone",val(phone),"cmail",shop?"":val(email),
+                    "ref",shop?new JSONArray():cv.get("ref")),"s",obj()),r->{notice("Đã lưu thông tin.");reload();},null);
             }catch(Exception e){notice("Không lưu được hồ sơ.");}
         });
     }
-}
+    private int parseInt(String s){try{return Math.max(0,Math.min(80,Integer.parseInt(s)));}catch(Exception e){return 0;}}
+    private String[][] cvFields(String key){
+        switch(key){
+            case "work":return new String[][]{{"co","Công ty / Công trình"},{"role","Vị trí"},{"from","Từ"},{"to","Đến"},{"desc","Mô tả"}};
+            case "edu":return new String[][]{{"school","Trường / Trung tâm"},{"major","Chuyên môn"},{"from","Từ năm"},{"to","Đến năm"}};
+            case "cert":return new String[][]{{"name","Tên chứng chỉ"},{"year","Năm cấp"},{"by","Nơi cấp"}};
+            case "award":return new String[][]{{"year","Năm"},{"text","Danh hiệu / Giải thưởng"}};
+            default:return new String[][]{{"name","Họ tên"},{"role","Chức vụ / Công ty"},{"phone","Số điện thoại"}};
+        }
+    }
+    private void renderCvEditor(LinearLayout list,String key,JSONArray entries){
+        list.removeAllViews();for(int i=0;i<entries.length();i++){JSONObject item=entries.optJSONObject(i);if(item==null)continue;
+            final int n=i;String[][] fields=cvFields(key);label(list,item.optString(fields[0][0]),16);
+            button(list,"Sửa",false,()->editCvItem(key,entries,n,()->renderCvEditor(list,key,entries)));
+            button(list,"Xóa",false,()->{entries.remove(n);renderCvEditor(list,key,entries);});
+        }
+    }
+    private void editCvItem(String key,JSONArray entries,int index,Runnable done){
+        JSONObject old=index<0?obj():entries.optJSONObject(index);LinearLayout form=column();form.setPadding(dp(16),0,dp(16),dp(12));
+        ScrollView sc=new ScrollView(this);sc.addView(form);Map<String,EditText> fields=new LinkedHashMap<>();
+        for(String[] f:cvFields(key))fields.put(f[0],field(form,f[1],old==null?"":old.optString(f[0]),false));
+        new AlertDialog.Builder(this).setTitle("Thông tin hồ sơ").setView(sc).setNegativeButton("Hủy",null)
+            .setPositiveButton("Lưu",(d,n)->{try{
+                JSONObject item=old==null?obj():new JSONObject(old.toString());
+                for(Map.Entry<String,EditText> f:fields.entrySet())item.put(f.getKey(),val(f.getValue()));
+                if(index<0)entries.put(item);else entries.put(index,item);done.run();
+            }catch(JSONException e){notice("Không lưu được mục này.");}}).show();
+    }
+    private void editAlbum(JSONArray albums,int index,boolean shop,Runnable done){
+        JSONObject draft;
+        try{draft=index<0?obj("id","a"+UUID.randomUUID().toString().replace("-",""),"title",shop?"Hình ảnh gian hàng":"","photos",new JSONArray()):
+            new JSONObject(albums.optJSONObject(index).toString());}catch(Exception e){notice("Không đọc được album.");return;}
+        LinearLayout form=column();form.setPadding(dp(16),dp(8),dp(16),dp(12));ScrollView sc=new ScrollView(this);sc.addView(form);
+        EditText title=field(form,"Tên album",draft.optString("title"),false);
+        EditText place=shop?null:cityField(form,draft.optString("place"));
+        EditText addr=shop?null:field(form,"Địa chỉ công trình",draft.optString("addr"),false);
+        EditText year=shop?null:field(form,"Tháng/năm",draft.optString("year"),false);
+        EditText desc=shop?null:multiField(form,"Mô tả công trình",draft.optString("desc"));
+        JSONArray photos=copyArray(draft.optJSONArray("photos"));LinearLayout list=column();form.addView(list);Runnable[] render=new Runnable[1];
+        render[0]=()->{list.removeAllViews();for(int i=0;i<photos.length();i++){
+            JSONObject p=photos.optJSONObject(i);if(p==null)continue;final int n=i;
+            ImageView im=new ImageView(this);im.setScaleType(ImageView.ScaleType.CENTER_CROP);list.addView(im,dp(100),dp(72));loadAccountAvatar(im,p.optString("src"));
+            EditText note=field(list,"Ghi chú ảnh",p.optString("note"),false);
+            note.addTextChangedListener(new android.text.TextWatcher(){
+                public void beforeTextChanged(CharSequence s,int st,int c,int a){}
+                public void onTextChanged(CharSequence s,int st,int b,int c){try{p.put("note",s.toString());}catch(JSONException ignored){}}
+                public void afterTextChanged(android.text.Editable e){}
+            });
+            button(list,"Xóa ảnh",false,()->{photos.remove(n);render[0].run();});
+        }};render[0].run();
+        button(form,"Thêm ảnh",false,()->{
+            int remaining=(shop?6:12)-photos.length();if(remaining<=0){notice("Album đã đủ số ảnh.");return;}
+            pickPhotos(remaining,urls->{try{for(String url:urls)photos.put(obj("src",url,"note",""));render[0].run();}
+                catch(Exception e){notice("Không thêm được ảnh.");}});
+        });
+        new AlertDialog.Builder(this).setTitle(index<0?"Tạo album":"Sửa album").setView(sc).setNegativeButton("Hủy",null)
+            .setPositiveButton("Lưu album",(d,n)->{try{
+                if(val(title).isEmpty()||photos.length()==0){notice("Nhập tên và thêm ít nhất một ảnh.");return;}
+                draft.put("title",val(title));draft.put("photos",photos);
+                if(!shop){draft.put("place",val(place));draft.put("addr",val(addr));draft.put("year",val(year));draft.put("desc",val(desc));}
+                if(index<0)albums.put(draft);else albums.put(index,draft);done.run();
+            }catch(JSONException e){notice("Không lưu được album.");}}).show();
+    }}
