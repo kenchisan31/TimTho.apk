@@ -16,6 +16,7 @@
 <script src="config.js"></script>
 <script src="data.js"></script>
 <script src="shared.js"></script>
+<script src="shop-gallery.js"></script>
 <script>
 const storeGet=(store,key)=>{try{return store.getItem(key)||""}catch{return""}},storeSet=(store,key,value)=>{try{store.setItem(key,value)}catch{}};
 let mode=location.hash==="#register"?"reg":"login",role=storeGet(sessionStorage,"tv_signup_role"),roleStage=location.hash==="#choose"||(!location.hash&&storeGet(localStorage,"tv_role_screen_seen")!=="1"),installPrompt=null;
@@ -41,7 +42,7 @@ function showOpenBrowserTip(){
 /* Tài khoản Facebook này đã tồn tại với vai trò khác: vẫn vào tài khoản cũ nhưng báo rõ. */
 function vRoleKept(){
   const info=roleInfo[S.role]||{name:""};
-  $("#nav").innerHTML='<span class="logo">🔧 Tìm thợ</span>';
+  $("#nav").innerHTML='<span class="logo"><img class="brand-mark" src="/icon-192.png" alt=""> Tìm thợ</span>';
   $("#app").innerHTML=`<section class="role-onboarding"><div class="role-onboarding-brand">🔧 Tìm thợ</div><h1>Đã vào tài khoản hiện có</h1><p class="mu">Tài khoản Facebook này đã được tạo với vai trò <b>${info.name}</b>. Vai trò không đổi theo lựa chọn vừa rồi.</p><button class="role-onboarding-email" type="button" id="kept-go">Tiếp tục</button></section>`;
   $("#kept-go").onclick=()=>location.replace(DEST[S.role]);
 }
@@ -76,6 +77,6 @@ $("#fb-login").onclick=()=>{if(mode==="reg"&&!role){roleStage=true;vRoleChooser(
 const go=async()=>{const em=$("#em").value.trim().toLowerCase(),pw=$("#pw").value,err=m=>$("#er").textContent=m,btn=$("#go");if(mode==="reg"&&!role)return err("Hãy chọn loại tài khoản trước.");if(!em.includes("@")||pw.length<6)return err("Nhập email hợp lệ và mật khẩu từ 6 ký tự.");const nm=mode==="reg"?$("#nm").value.trim():"";if(mode==="reg"&&!nm)return err("Vui lòng nhập tên.");btn.disabled=true;err("Đang xử lý…");try{if(mode==="reg"){const d=await authSignUp(em,pw,nm,role);if(!d.session){btn.disabled=false;mode="login";vAuth();$("#er").style.color="var(--mu)";$("#er").textContent="Đã tạo tài khoản. Hãy mở email để xác nhận rồi đăng nhập.";return}}else await authSignIn(em,pw);await boot();if(S&&DEST[S.role])location.href=DEST[S.role];else{btn.disabled=false;err("Không đọc được hồ sơ tài khoản. Hãy thử lại.")}}catch(e){btn.disabled=false;err(viErr(e))}};
 $("#go").onclick=go;$("#pw").onkeydown=e=>{if(e.key==="Enter")go()};const installBtn=$("#install-app");if(installBtn)installBtn.onclick=async()=>{if(!installPrompt)return;await installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;installBtn.hidden=true};
  if(pendingAuthMessage&&pendingAuthMessage!=="facebook_new_account"){const messages={facebook_setup:"Facebook Login chưa được cấu hình trên máy chủ.",facebook_cancel:"Bạn đã hủy đăng nhập Facebook.",facebook_state:"Phiên đăng nhập Facebook hết hạn. Hãy thử lại.",facebook_email:"Facebook không trả về email. Hãy cấp quyền email rồi thử lại.",facebook_account:"Không thể tạo hoặc liên kết tài khoản Facebook.",facebook_locked:"Tài khoản đang bị tạm khóa.",facebook_login:"Không đăng nhập được bằng Facebook. Hãy thử lại."};$("#er").textContent=messages[pendingAuthMessage]||messages.facebook_login;pendingAuthMessage="";history.replaceState(null,"",location.pathname+(mode==="reg"?"#register":"#login"))}
- }$("#nav").innerHTML='<span class="logo">🔧 Tìm thợ</span>';showOpenBrowserTip();
+ }$("#nav").innerHTML='<span class="logo"><img class="brand-mark" src="/icon-192.png" alt=""> Tìm thợ</span>';showOpenBrowserTip();
 boot().then(ok=>{if(!ok)return;if(S&&DEST[S.role]){if(roleKept)vRoleKept();else location.replace(DEST[S.role])}else if(roleStage||mode==="choose"||(mode==="reg"&&!role)||accountDeleted)vRoleChooser();else vAuth()});
 </script><script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));</script><script src="/notifications.js" defer></script></body></html>

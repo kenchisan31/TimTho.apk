@@ -566,3 +566,27 @@ body.hasbn #cd.mobile-chat-page{bottom:calc(72px + env(safe-area-inset-bottom,0p
  :root:not([data-theme="light"]) .account-v2 .pa-metrics>div{background:#302a1e;border-color:#51452e}
  :root:not([data-theme="light"]) .account-v2 .pa-metrics span,:root:not([data-theme="light"]) .account-v2 .pa-name small{color:var(--mu)}
 }
+.brand-mark{width:30px;height:30px;object-fit:cover;border-radius:8px;vertical-align:middle;display:inline-block;margin-right:3px}
+.shop-photo-preview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px;max-width:520px}
+.shop-photo-preview button{padding:0;border:0;border-radius:10px;overflow:hidden;cursor:pointer;aspect-ratio:4/3;min-width:0}
+.shop-photo-thumb{background:#e8e5df}
+.shop-photo-thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.shop-photo-more{background:#dededb;color:#41413e;font-size:20px;font-weight:750;display:flex;align-items:center;justify-content:center;flex-direction:column}
+.shop-photo-more small{font-size:12px;font-weight:600}
+.shop-photo-dialog{border:0;border-radius:16px;padding:0;width:min(94vw,850px);max-width:94vw;max-height:92vh;background:#172634;color:#fff;overflow:auto}
+.shop-photo-dialog::backdrop{background:rgba(0,0,0,.78)}
+.shop-photo-view{padding:12px}
+.shop-photo-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.shop-photo-title{font-size:16px;overflow-wrap:anywhere}
+.shop-photo-dialog button{border:0;cursor:pointer;color:#fff;background:#344858;border-radius:9px}
+.shop-photo-close{width:36px;height:36px;flex:none}
+.shop-photo-stage{display:flex;align-items:center;justify-content:center;gap:5px;min-height:140px}
+.shop-photo-stage img{display:block;min-width:0;width:100%;max-height:62vh;object-fit:contain}
+.shop-photo-prev,.shop-photo-next{font-size:26px;flex:0 0 34px;height:44px}
+.shop-photo-dialog button:disabled{opacity:.35;cursor:default}
+.shop-photo-count{text-align:center;margin:8px 0;font-size:14px}
+.shop-photo-thumbs{display:flex;gap:7px;overflow-x:auto;padding:3px}
+.shop-photo-select{width:58px;height:48px;flex:none;padding:2px!important}
+.shop-photo-select img{width:100%;height:100%;object-fit:cover;border-radius:6px}
+.shop-photo-select.selected{outline:2px solid #f5be47}
+.shop-photo-preview button:focus-visible,.shop-photo-dialog button:focus-visible{outline:3px solid #d9a41a;outline-offset:2px}
