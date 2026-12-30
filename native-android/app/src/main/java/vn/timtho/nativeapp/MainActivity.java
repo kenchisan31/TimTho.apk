@@ -593,6 +593,7 @@ public class MainActivity extends Activity {
     @Override public void onBackPressed(){
         if(page.equals("auth")||(tabPage(page)&&(page.equals("home")||page.equals("mine")&&(role().equals("tho")||role().equals("sup"))))){super.onBackPressed();return;}
         if(page.startsWith("chat:")){chats();return;}
+        if((page.startsWith("detail:")||page.startsWith("contact:"))&&detailReturn!=null){Runnable r=detailReturn;detailReturn=null;r.run();return;}
         if(page.equals("profile-edit")){myHub();return;}
         if(page.equals("job-form")){jobs(true);return;}
         if(page.equals("results")||page.equals("location-fallback")){services();return;}
@@ -728,16 +729,37 @@ public class MainActivity extends Activity {
         List<String> items=new ArrayList<>();for(int i=0;i<values.length();i++)if(!values.optString(i).isEmpty())items.add(values.optString(i));
         label(c,String.join(" · ",items),15);
     }
+    private void compactAction(LinearLayout row,String title,boolean primary,Runnable action){
+        Button b=new Button(this);b.setText(title);b.setAllCaps(false);b.setTextSize(13);
+        b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(2),0,dp(2),0);
+        b.setTextColor(primary?Color.WHITE:gold);b.setBackground(shape(primary?gold:0xfffff8e7,12,primary?0:0xffe5d9bd));
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(44),1);p.setMargins(dp(2),dp(8),dp(2),0);row.addView(b,p);
+        b.setOnClickListener(v->action.run());
+    }
+    private void taskChips(LinearLayout parent,JSONArray values){
+        if(values==null||values.length()==0)return;
+        gap(parent,10);heading(parent,"Công việc có thể nhận",17);gap(parent,4);
+        int limit=getResources().getDisplayMetrics().widthPixels-dp(68),used=0;
+        LinearLayout line=horizontal();parent.addView(line,-1,-2);
+        for(int i=0;i<values.length();i++){
+            String name=values.optString(i).trim();if(name.isEmpty())continue;
+            TextView chip=textView(name,13,0xff70520d,false);chip.setPadding(dp(10),dp(6),dp(10),dp(6));
+            chip.setBackground(shape(0xfffff3d4,14,0xffead9ae));
+            int width=Math.min(limit,(int)Math.ceil(chip.getPaint().measureText(name))+dp(20));
+            if(used>0&&used+width+dp(6)>limit){line=horizontal();parent.addView(line,-1,-2);used=0;}
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2);p.setMargins(0,dp(4),dp(6),dp(2));line.addView(chip,p);used+=width+dp(6);
+        }
+    }
     private void workerCard(JSONObject w){
         boolean shop=w.optString("kind").equals("shop");
-        LinearLayout c=card(),row=horizontal();c.addView(row);avatar(row,w,62);
+        LinearLayout c=card(),row=horizontal();c.addView(row);avatar(row,w,72);
         LinearLayout copy=column();copy.setPadding(dp(12),0,0,0);row.addView(copy,new LinearLayout.LayoutParams(0,-2,1));
         heading(copy,w.optString("name"),19);label(copy,w.optString("cat")+" · "+w.optString("city"),15);
         if(!shop){
             String distance=w.isNull("distanceKm")?"Cùng khu vực":"Cách bạn khoảng "+w.optString("distanceKm")+" km";
-            label(c,"📍 "+distance+" · "+availability(w),15);label(c,stars(w),16);
-            listText(c,"Nhóm dịch vụ",w.optJSONArray("serviceSkills"));
-            listText(c,"Công việc nhận",w.optJSONArray("serviceTasks"));
+            label(copy,stars(w)+" · "+availability(w),14);label(c,"📍 "+distance+"  ›",14);
+            c.setContentDescription("Xem hồ sơ "+w.optString("name"));c.setOnClickListener(v->detailProfile(w));
+            return;
         }else{
             listText(c,"Sản phẩm chính",w.optJSONArray("skills"));
             if(!w.optString("addr").isEmpty())label(c,"📍 "+w.optString("addr"),15);
@@ -764,11 +786,14 @@ public class MainActivity extends Activity {
         try{startActivity(new Intent(Intent.ACTION_DIAL,Uri.parse("tel:"+safe)));}
         catch(RuntimeException e){notice("Không mở được ứng dụng gọi điện.");}
     }
-    private void detailProfile(JSONObject w){
+    private Runnable detailReturn;
+    private void detailProfile(JSONObject w){detailProfile(w,null);}
+    private void detailProfile(JSONObject w,Runnable returnTo){
+        detailReturn=returnTo;
         boolean shop=w.optString("kind").equals("shop");
         screen("detail:"+w.optLong("id"),shop?"Thông tin nhà phân phối":"Hồ sơ thợ");
-        button(content,"← Quay lại",false,()->{if(w.optString("email").equals(me.optString("id")))myHub();else if(shop)market();else if(!group.isEmpty())showNearbyResults();else home();});
-        LinearLayout c=card(),row=horizontal();c.addView(row);avatar(row,w,82);
+        button(content,"← Quay lại",false,()->{if(detailReturn!=null){Runnable r=detailReturn;detailReturn=null;r.run();}else if(w.optString("email").equals(me.optString("id")))myHub();else if(shop)market();else if(!group.isEmpty())showNearbyResults();else home();});
+        LinearLayout c=card(),row=horizontal();c.addView(row);avatar(row,w,108);
         LinearLayout copy=column();copy.setPadding(dp(12),0,0,0);row.addView(copy,new LinearLayout.LayoutParams(0,-2,1));
         heading(copy,w.optString("name"),22);label(copy,w.optString("cat"),15);
         label(copy,"📍 "+w.optString("city")+(shop?"":" · "+w.optInt("exp")+" năm kinh nghiệm"),15);
@@ -781,15 +806,16 @@ public class MainActivity extends Activity {
             if(w.optBoolean("pub")&&!w.optString("cmail").isEmpty())label(c,w.optString("cmail"),15);
         }
         if((!role().equals("tho")||shop)&&!w.optString("email").equals(me.optString("id"))){
-            button(c,shop?"Nhắn tin hỏi giá":"Nhắn tin",true,()->openConversation(w));
-            button(c,"Gọi điện",false,()->callWorker(w));
-            if(!shop&&!w.optBoolean("busy"))button(c,"Thuê thợ",false,()->new AlertDialog.Builder(this)
+            LinearLayout actions=horizontal();c.addView(actions);gap(c,2);
+            compactAction(actions,shop?"Hỏi giá":"Nhắn tin",true,()->openConversation(w));
+            compactAction(actions,"Gọi điện",false,()->callWorker(w));
+            if(!shop&&!w.optBoolean("busy"))compactAction(actions,"Thuê thợ",false,()->new AlertDialog.Builder(this)
                 .setTitle("Thuê thợ").setMessage("Xác nhận thuê "+w.optString("name")+"?").setNegativeButton("Hủy",null)
                 .setPositiveButton("Thuê",(d,n)->request("hire_start",obj("worker",w.optLong("id")),r->chat(r.optString("conv")),null)).show());
         }
         if(!w.optString("bio").isEmpty()){LinearLayout bio=card();heading(bio,"Giới thiệu",18);label(bio,w.optString("bio"),16);}
         LinearLayout skills=card();heading(skills,shop?"Sản phẩm chính":"Kỹ năng & việc có thể nhận",18);
-        listText(skills,"",w.optJSONArray("skills"));if(!shop){listText(skills,"Nhóm dịch vụ",w.optJSONArray("serviceSkills"));listText(skills,"Công việc",w.optJSONArray("serviceTasks"));}
+        listText(skills,"",w.optJSONArray("skills"));if(!shop){listText(skills,"Nhóm dịch vụ",w.optJSONArray("serviceSkills"));taskChips(skills,w.optJSONArray("serviceTasks"));}
         if(!shop)for(String[] section:new String[][]{{"work","Kinh nghiệm làm việc"},{"edu","Học vấn"},{"cert","Chứng chỉ"},{"award","Giải thưởng"}}){
             JSONArray arr=w.optJSONArray(section[0]);if(arr==null||arr.length()==0)continue;
             LinearLayout part=card();heading(part,section[1],18);
@@ -891,7 +917,7 @@ public class MainActivity extends Activity {
             for(JSONObject c:rows){
                 boolean worker=!c.optString("owner").equals(me.optString("id"));String name=c.optString(worker?"ownerName":"workerName");
                 LinearLayout panel=card(),row=horizontal();panel.addView(row);
-                avatar(row,obj("name",name),46);LinearLayout copy=column();copy.setPadding(dp(12),0,0,0);
+                avatar(row,obj("name",name,"photo",c.optString(worker?"ownerLogo":"workerPhoto")),52);LinearLayout copy=column();copy.setPadding(dp(12),0,0,0);
                 row.addView(copy,new LinearLayout.LayoutParams(0,-2,1));heading(copy,name,17);
                 JSONArray ms=c.optJSONArray("msgs");JSONObject last=ms!=null&&ms.length()>0?ms.optJSONObject(ms.length()-1):null;
                 label(copy,last==null?"Chưa có tin nhắn":last.has("offer")?"Đề nghị thuê: "+last.optJSONObject("offer").optString("job"):
@@ -905,6 +931,8 @@ public class MainActivity extends Activity {
         return last==null?0:last.optLong("ts");
     }
     private LinearLayout chatMessages;
+    private LinearLayout chatContact;
+    private String chatContactKey="";
     private EditText chatInput;
     private String chatSignature="";
     private boolean chatLoading;
@@ -915,7 +943,11 @@ public class MainActivity extends Activity {
     private void chat(String id){
         main.removeCallbacks(chatTick);chatSignature="";chatLoading=false;
         screen("chat:"+id,"Cuộc trò chuyện");
-        button(content,"← Tin nhắn",false,this::chats);
+        chatContact=horizontal();chatContact.setPadding(dp(10),dp(6),dp(12),dp(6));
+        chatContact.setBackgroundColor(Color.WHITE);root.addView(chatContact,2,new LinearLayout.LayoutParams(-1,-2));
+        chatContactKey="";
+        TextView back=textView("‹",30,gold,true);back.setGravity(Gravity.CENTER);back.setContentDescription("Tin nhắn");
+        chatContact.addView(back,dp(42),dp(48));back.setOnClickListener(v->chats());
         chatMessages=column();content.addView(chatMessages);
         LinearLayout composer=column();composer.setPadding(dp(12),dp(6),dp(12),dp(10));composer.setBackgroundColor(Color.WHITE);
         LinearLayout line=horizontal();composer.addView(line);
@@ -960,9 +992,18 @@ public class MainActivity extends Activity {
         boolean atBottom=scroll.getChildCount()==0||scroll.getScrollY()+scroll.getHeight()>=content.getHeight()-dp(100);
         chatMessages.removeAllViews();boolean worker=!cv.optString("owner").equals(me.optString("id"));
         String contact=cv.optString(worker?"ownerName":"workerName");
-        TextView h=heading(chatMessages,contact,21);
-        if(!worker){long wid=cv.optLong("worker");h.setOnClickListener(v->openWorkerId(wid));
-            button(chatMessages,"Xem hồ sơ",false,()->openWorkerId(wid));}
+        String photo=cv.optString(worker?"ownerLogo":"workerPhoto");
+        String key=contact+"|"+photo+"|"+worker;
+        if(!key.equals(chatContactKey)){
+            chatContactKey=key;
+            while(chatContact.getChildCount()>1)chatContact.removeViewAt(1);
+            LinearLayout person=horizontal();person.setPadding(dp(4),0,0,0);
+            chatContact.addView(person,new LinearLayout.LayoutParams(0,-2,1));
+            avatar(person,obj("name",contact,"photo",photo),48);
+            TextView name=heading(person,contact,18);name.setPadding(dp(12),0,0,0);
+            person.setContentDescription("Xem hồ sơ "+contact);
+            person.setOnClickListener(v->openChatContact(cv,id,worker));
+        }
         JSONArray ms=cv.optJSONArray("msgs");long newest=0;
         if(ms==null||ms.length()==0)label(chatMessages,"Hãy gửi lời chào đầu tiên 👋",15);
         for(int i=0;ms!=null&&i<ms.length();i++){
@@ -1003,6 +1044,22 @@ public class MainActivity extends Activity {
         }
         if(newest>0){long ts=newest;network.execute(()->{try{api.call("conv_seen",obj("id",id,"ts",ts));}catch(Exception ignored){}});}
         if(atBottom||ms==null||ms.length()<2)scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+    }
+    private void openChatContact(JSONObject cv,String chatId,boolean ownWorkerSide){
+        if(!ownWorkerSide){
+            long wid=cv.optLong("worker");JSONArray workers=data.optJSONArray("workers");
+            for(int i=0;workers!=null&&i<workers.length();i++){
+                JSONObject w=workers.optJSONObject(i);
+                if(w!=null&&w.optLong("id")==wid){detailProfile(w,()->chat(chatId));return;}
+            }
+        }
+        detailReturn=()->chat(chatId);screen("contact:"+chatId,"Thông tin liên hệ");
+        button(content,"← Quay lại cuộc trò chuyện",false,()->{detailReturn=null;chat(chatId);});
+        LinearLayout c=card(),row=horizontal();c.addView(row);
+        String name=cv.optString(ownWorkerSide?"ownerName":"workerName");
+        avatar(row,obj("name",name,"photo",cv.optString(ownWorkerSide?"ownerLogo":"workerPhoto")),108);
+        TextView title=heading(row,name,21);title.setPadding(dp(14),0,0,0);
+        label(c,ownWorkerSide?(cv.optString("ownerRole").equals("sup")?"Nhà phân phối":"Người thuê thợ"):"Hồ sơ hiện không còn hiển thị công khai.",16);
     }
     private void openWorkerId(long id){
         JSONArray workers=data.optJSONArray("workers");
