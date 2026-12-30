@@ -70,12 +70,30 @@ final class Api {
             out.write(new JSONObject().put("access_token",token).put("role",role).toString().getBytes(StandardCharsets.UTF_8));
         }
         int status=c.getResponseCode();
-        if(status!=200){c.disconnect();throw new IOException("Không đăng nhập được Facebook. Kiểm tra email và cấu hình Meta.");}
+        if(status!=200){
+            String code="";
+            try(InputStream in=c.getErrorStream()){
+                if(in!=null){java.util.Scanner scan=new java.util.Scanner(in,StandardCharsets.UTF_8.name()).useDelimiter("\\A");
+                    if(scan.hasNext())code=new JSONObject(scan.next()).optString("error");}
+            }catch(Exception ignored){}finally{c.disconnect();}
+            String message;
+            switch(code){
+                case "facebook_email": message="Facebook chưa cung cấp email. Hãy cấp quyền email hoặc dùng email để đăng nhập.";break;
+                case "facebook_new_account": message="Chưa có tài khoản liên kết. Hãy tạo tài khoản và chọn vai trò.";break;
+                case "facebook_locked": message="Tài khoản đang bị khóa.";break;
+                case "facebook_login": message="Phiên Facebook không hợp lệ. Hãy đăng nhập Facebook lại.";break;
+                default: message="Máy chủ chưa hoàn tất đăng nhập Facebook (mã "+status+"). Hãy thử lại.";
+            }
+            throw new IOException(message);
+        }
         StringBuilder body=new StringBuilder();
         try(BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream(),StandardCharsets.UTF_8))){
             String line;while((line=r.readLine())!=null)body.append(line);
         }finally{c.disconnect();}
-        String ticket=new JSONObject(body.toString()).getString("ticket");
+        JSONObject response=new JSONObject(body.toString());
+        String session=response.optString("session","");
+        if(session.matches("[a-f0-9]{64}")){save(session);return;}
+        String ticket=response.getString("ticket");
         if(!ticket.matches("[a-f0-9]{64}"))throw new IOException("Mã đăng nhập không hợp lệ.");
         HttpURLConnection complete=(HttpURLConnection)new URL(BuildConfig.API_BASE+"/api/facebook?action=native_complete&ticket="+ticket).openConnection();
         complete.setInstanceFollowRedirects(false);complete.setConnectTimeout(15000);complete.setReadTimeout(25000);

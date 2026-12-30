@@ -134,13 +134,15 @@ async function nativeLogin(req, res, origin) {
     if (!["tho", "biz", "sup"].includes(user.role)) throw new Error("account");
 
     await syncFacebookAvatar(db, user.id, String(profile.id), token, GRAPH_VERSION);
-    const ticket = crypto.randomBytes(32).toString("hex");
-    const roleKept = Boolean(requestedRole && requestedRole !== user.role);
+    // Native clients receive the same opaque session credential used by the
+    // web cookie. Only its hash is stored in the sessions table.
+    const session = crypto.randomBytes(32).toString("hex");
     const now = Date.now();
-    await db.query("delete from facebook_native_login_tickets where expires_at<$1", [now]);
-    await db.query("insert into facebook_native_login_tickets (ticket_hash,user_id,role_kept,expires_at) values ($1,$2,$3,$4)", [hash(ticket), user.id, roleKept, now + 2 * 60 * 1000]);
+    await db.query("delete from sessions where expires_at<$1", [now]);
+    await db.query("insert into sessions (id,user_id,expires_at) values ($1,$2,$3)",
+      [hash(session), user.id, now + 30 * 86400000]);
     res.setHeader("Cache-Control", "no-store");
-    return res.status(200).json({ ok: true, ticket });
+    return res.status(200).json({ ok: true, session });
   } catch (e) {
     console.error("Native Facebook login failed:", e?.message || "unknown");
     return res.status(500).json({ error: "facebook_account" });
