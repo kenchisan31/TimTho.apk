@@ -45,7 +45,7 @@ public class WebActivity extends Activity {
                                 "tv_session=" + session + "; Path=/; Secure; HttpOnly; SameSite=Lax",
                                 ok -> { CookieManager.getInstance().flush(); web.loadUrl(HOME + "/index.html"); }));
                         } catch (Exception e) {
-                            runOnUiThread(() -> new AlertDialog.Builder(this).setMessage(e.getMessage())
+                            runOnUiThread(() -> new AlertDialog.Builder(WebActivity.this).setMessage(e.getMessage())
                                 .setPositiveButton("OK", null).show());
                         }
                     });
