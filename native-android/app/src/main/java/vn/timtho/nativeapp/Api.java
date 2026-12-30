@@ -62,6 +62,7 @@ final class Api {
         if (status < 200 || status >= 300) throw new IOException(result.optString("error", "Lỗi kết nối (" + status + ")"));
         return result;
     }
+    String webSession() { return session(); }
     void facebook(String token,String role) throws Exception {
         HttpURLConnection c=(HttpURLConnection)new URL(BuildConfig.API_BASE+"/api/facebook?action=native_login").openConnection();
         c.setRequestMethod("POST");c.setDoOutput(true);c.setConnectTimeout(15000);c.setReadTimeout(25000);

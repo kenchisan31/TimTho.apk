@@ -19,7 +19,7 @@
 <script src="shop-gallery.js"></script>
 <script>
 const storeGet=(store,key)=>{try{return store.getItem(key)||""}catch{return""}},storeSet=(store,key,value)=>{try{store.setItem(key,value)}catch{}};
-let mode=location.hash==="#register"?"reg":"login",role=storeGet(sessionStorage,"tv_signup_role"),roleStage=location.hash==="#choose"||(!location.hash&&storeGet(localStorage,"tv_role_screen_seen")!=="1"),installPrompt=null;
+let mode=location.hash==="#register"?"reg":"login",role=storeGet(sessionStorage,"tv_signup_role"),roleStage=location.hash==="#choose"||!location.hash,installPrompt=null;
 let pendingAuthMessage=new URLSearchParams(location.search).get("fb_error");
 const accountDeleted=new URLSearchParams(location.search).get("account_deleted")==="1";
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;const b=$("#install-app");if(b)b.hidden=false});
@@ -49,6 +49,7 @@ function vRoleKept(){
 
 const roleInfo={biz:{icon:"🏢",name:"Người thuê thợ",desc:"Tìm thợ dịch vụ gần bạn"},tho:{icon:"🔧",name:"Thợ dịch vụ 24/7",desc:"Nhận việc, quản lý hồ sơ và vị trí"},sup:{icon:"🏪",name:"Nhà phân phối",desc:"Mở gian hàng, tìm thợ và trao đổi trực tiếp"}};
 function startFacebook(role,mode){
+  if(navigator.userAgent.includes("TimThoAndroid/")){location.href="timtho-native://facebook?role="+encodeURIComponent(role);return}
   const web=location.origin+"/api/facebook?action=start&mode="+encodeURIComponent(mode)+"&role="+encodeURIComponent(role);
   if(/Android/i.test(navigator.userAgent)&&/Chrome\//i.test(navigator.userAgent)){
     location.href="intent://facebook-login?role="+encodeURIComponent(role)+"#Intent;scheme=timtho;package=vn.timtho.app;S.browser_fallback_url="+encodeURIComponent(location.origin+"/facebook-android.html?role="+encodeURIComponent(role))+";end";
