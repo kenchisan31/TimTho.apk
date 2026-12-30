@@ -739,27 +739,27 @@ public class MainActivity extends Activity {
         }
         label(c,"Album ảnh",18);
         LinearLayout albumList=column();c.addView(albumList);
-        Runnable renderAlbums=()->{
+        Runnable[] renderAlbums=new Runnable[1];renderAlbums[0]=()->{
             albumList.removeAllViews();
             for(int i=0;i<albums.length();i++){
                 JSONObject album=albums.optJSONObject(i);if(album==null)continue;
                 final int n=i;JSONArray photos=album.optJSONArray("photos");
                 label(albumList,album.optString("title")+" · "+(photos==null?0:photos.length())+" ảnh",15);
                 button(albumList,"Xóa album",false,()->new AlertDialog.Builder(this).setMessage("Xóa album khỏi hồ sơ?")
-                    .setNegativeButton("Hủy",null).setPositiveButton("Xóa",(d,k)->{albums.remove(n);albumList.removeAllViews();label(albumList,"Đã xóa. Lưu hồ sơ để xác nhận.",15);}).show());
+                    .setNegativeButton("Hủy",null).setPositiveButton("Xóa",(d,k)->{albums.remove(n);renderAlbums[0].run();}).show());
             }
         };
-        renderAlbums.run();
+        renderAlbums[0].run();
         button(c,"Thêm album ảnh",false,()->{
             if(albums.length()>=20){notice("Tối đa 20 album.");return;}
             LinearLayout form=column();form.setPadding(dp(16),0,dp(16),0);EditText title=field(form,"Tên album","",false);
             new AlertDialog.Builder(this).setTitle("Tạo album").setView(form).setNegativeButton("Hủy",null)
                 .setPositiveButton("Chọn ảnh",(d,k)->{
-                    String name=val(title);if(name.isEmpty()){notice("Nhập tên album.");return;}
+                    String albumTitle=val(title);if(albumTitle.isEmpty()){notice("Nhập tên album.");return;}
                     pickPhotos(12,urls->{try{
                         JSONArray photos=new JSONArray();for(String url:urls)photos.put(obj("src",url,"note",""));
-                        albums.put(obj("id","a"+UUID.randomUUID().toString().replace("-",""),"title",name,"photos",photos));
-                        renderAlbums.run();
+                        albums.put(obj("id","a"+UUID.randomUUID().toString().replace("-",""),"title",albumTitle,"photos",photos));
+                        renderAlbums[0].run();
                     }catch(Exception e){notice("Không tạo được album.");}});
                 }).show();
         });
@@ -795,7 +795,7 @@ public class MainActivity extends Activity {
                 if(!Double.isNaN(coords[0])&&!Double.isNaN(coords[1])){cv.put("serviceLat",coords[0]);cv.put("serviceLng",coords[1]);}
                 long id=w.optLong("id",0);if(id==0)id=(new java.security.SecureRandom().nextLong() & ((1L<<52)-1))+1;
                 JSONObject profile=obj("id",id,"name",val(name),"cat",cat,"city",val(city),"addr",val(addr),
-                    "bio",val(bio),"rate",val(rate),"negot",val(rate).isEmpty(),"photo",profilePhoto[0],
+                    "bio",val(bio),"exp",w.optInt("exp"),"gender",w.optString("gender"),"byear",w.optString("byear"),"rate",val(rate),"negot",val(rate).isEmpty(),"photo",profilePhoto[0],
                     "skills",w.optJSONArray("skills")==null?new JSONArray():w.optJSONArray("skills"),
                     "pub",published.isChecked(),"listed",w.optBoolean("listed"),
                     "albums",albums,"cv",cv);
