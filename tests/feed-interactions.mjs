@@ -36,6 +36,7 @@ const workerNotices=await rpc(worker,"notifications_list");
 assert.equal(workerNotices.items.filter(n=>n.type==="feed_reply").length,1);
 assert.equal((await rpc(shop,"notifications_list")).items.length,0);
 assert.equal(notices.items.find(n=>n.type==="feed_like").data.postId,post.id);
+assert.equal(notices.items.find(n=>n.type==="feed_like").actor.name,"tho");
 assert.equal((await rpc(owner,"feed_list",{postId:post.id})).items[0].id,post.id);
 await rpc(worker,"feed_like",{id:post.id,liked:true,reaction:"love"});
 const feed=await rpc(owner,"feed_list",{postId:post.id});

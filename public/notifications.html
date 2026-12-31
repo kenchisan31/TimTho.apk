@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#f1d987">
+  <title>Thông báo – Tìm thợ</title>
+  <link rel="stylesheet" href="/notifications-page.css">
+  <link rel="icon" href="/icon-192.png">
+  <script src="/notifications.js" defer></script>
+</head>
+<body data-notifications-page>
+  <header class="notice-header">
+    <div class="notice-heading">
+      <button id="notice-back" type="button" aria-label="Quay lại">←</button>
+      <h1>Thông báo</h1>
+      <button id="notice-search-toggle" type="button" aria-label="Tìm thông báo" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+      </button>
+    </div>
+    <input id="notice-search" type="search" placeholder="Tìm trong thông báo" aria-label="Tìm trong thông báo" hidden>
+    <div class="notice-tools">
+      <button id="notice-all" class="active" type="button" aria-pressed="true">Tất cả</button>
+      <button id="notice-unread" type="button" aria-pressed="false">Chưa đọc</button>
+      <button id="notice-read-all" type="button">Đọc hết</button>
+      <button id="notice-push" type="button">Bật thông báo đẩy</button>
+    </div>
+    <p id="notice-status" role="status"></p>
+  </header>
+  <main id="notice-list" aria-label="Danh sách thông báo"><p class="notice-empty">Đang tải thông báo…</p></main>
+</body>
+</html>

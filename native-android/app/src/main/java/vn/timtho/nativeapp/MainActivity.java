@@ -35,6 +35,12 @@ public class MainActivity extends Activity {
     private Api api;
     private LinearLayout root, content;
     private ScrollView scroll;
+    private LinearLayout noticePreviousRoot,noticePreviousContent;
+    private ScrollView noticePreviousScroll;
+    private String noticePreviousPage="";
+    private boolean noticeUnread=false;
+    private String noticeSearch="";
+    private JSONArray noticeItems=new JSONArray();
     private JSONObject data = new JSONObject(), me;
     private JSONArray catalog = new JSONArray();
     private String page = "", group = "", task = "";
@@ -46,7 +52,7 @@ public class MainActivity extends Activity {
     private JSONObject pendingNotice;
     private final Runnable noticeTick=new Runnable(){public void run(){
         if(!resumed||isFinishing()||isDestroyed())return;
-        pollNotices();main.postDelayed(this,15000);
+        pollNotices();if(page.equals("notifications"))drawNoticeRows();main.postDelayed(this,15000);
     }};
     interface Success { void accept(JSONObject value) throws Exception; }
     interface LocationAction { void accept(Location location); }
@@ -100,7 +106,12 @@ public class MainActivity extends Activity {
         });
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(dp(16),dp(8),dp(16),dp(8));header.setBackgroundColor(0xfffffbef);
-        if(tabPage(key)||key.equals("auth")||key.equals("loading")||me!=null){
+        if(key.equals("notifications")){
+            TextView back=textView("←",25,gold,true);back.setGravity(Gravity.CENTER);
+            back.setContentDescription("Quay lại");header.addView(back,dp(42),dp(42));back.setOnClickListener(v->notificationBack());
+            TextView titleView=textView("Thông báo",23,ink,true);titleView.setPadding(dp(8),0,0,0);
+            header.addView(titleView,new LinearLayout.LayoutParams(0,-2,1));
+        }else if(tabPage(key)||key.equals("auth")||key.equals("loading")||me!=null){
             ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.logo_worker);
             logo.setScaleType(ImageView.ScaleType.FIT_CENTER);header.addView(logo,dp(36),dp(36));
             TextView h=textView("Tìm thợ",23,gold,true);h.setPadding(dp(9),0,0,0);
@@ -116,7 +127,7 @@ public class MainActivity extends Activity {
         root.addView(header,-1,-2);View line=new View(this);line.setBackgroundColor(0xffe9dfc8);root.addView(line,-1,dp(1));
         scroll=new ScrollView(this);scroll.setFillViewport(false);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         content=column();content.setPadding(dp(16),dp(12),dp(16),dp(24));scroll.addView(content);
-        if(me!=null&&!key.startsWith("chat:")){
+        if(me!=null&&!key.startsWith("chat:")&&!key.equals("notifications")){
             String selected=role().equals("sup")&&(key.equals("mine")||key.equals("profile-edit"))?"account":tabPage(key)?key:key.equals("profile-edit")?"mine":key.startsWith("jobs:")||key.equals("job-form")?"account":"home";
             addTabs(selected);
         }
@@ -914,6 +925,7 @@ public class MainActivity extends Activity {
     }
     private void back(){if(me==null)auth(false,null);else home();}
     @Override public void onBackPressed(){
+        if(page.equals("notifications")){notificationBack();return;}
         if(page.equals("auth")||page.equals("feed")||(tabPage(page)&&(page.equals("home")||page.equals("mine")&&role().equals("tho")))){super.onBackPressed();return;}
         if(page.equals("mine")&&role().equals("sup")){account();return;}
         if(page.startsWith("chat:")){chats();return;}
@@ -1503,21 +1515,89 @@ public class MainActivity extends Activity {
         if(details!=null&&details.optLong("jobId")>0){jobs(role().equals("biz"));return;}
         notifications();
     }
+    private void notificationBack(){
+        if(noticePreviousRoot==null){back();return;}
+        LinearLayout oldRoot=noticePreviousRoot,oldContent=noticePreviousContent;
+        ScrollView oldScroll=noticePreviousScroll;String oldPage=noticePreviousPage;
+        noticePreviousRoot=null;noticePreviousContent=null;noticePreviousScroll=null;noticePreviousPage="";
+        page=oldPage;root=oldRoot;content=oldContent;scroll=oldScroll;setContentView(root);
+    }
+    private String noticeIcon(String type){
+        switch(type){
+            case "new_message":case "feed_comment":return "💬";
+            case "feed_reply":return "↩";
+            case "feed_like":return "👍";
+            case "feed_comment_reaction":return "❤️";
+            case "work_invite":return "📨";
+            case "matching_job":return "🛠";
+            case "worker_call":return "📞";
+            default:return "🔔";
+        }
+    }
+    private String noticeGroup(long time){
+        Calendar now=Calendar.getInstance(),day=Calendar.getInstance();day.setTimeInMillis(time);
+        if(now.get(Calendar.YEAR)==day.get(Calendar.YEAR)&&now.get(Calendar.DAY_OF_YEAR)==day.get(Calendar.DAY_OF_YEAR))return "Hôm nay";
+        now.add(Calendar.DAY_OF_YEAR,-1);
+        if(now.get(Calendar.YEAR)==day.get(Calendar.YEAR)&&now.get(Calendar.DAY_OF_YEAR)==day.get(Calendar.DAY_OF_YEAR))return "Hôm qua";
+        return "Trước đó";
+    }
+    private String noticeAge(long time){
+        long n=Math.max(0,System.currentTimeMillis()-time);
+        if(n<60000)return "Vừa xong";
+        if(n<3600000)return (n/60000)+" phút trước";
+        if(n<86400000)return (n/3600000)+" giờ trước";
+        return new java.text.SimpleDateFormat("dd/MM/yyyy",Locale.forLanguageTag("vi-VN")).format(new Date(time));
+    }
     private void notifications(){
-        request("notifications_list",obj(),r->{
-            JSONArray a=r.optJSONArray("items");ScrollView sc=new ScrollView(this);LinearLayout list=column();
-            list.setPadding(dp(14),dp(4),dp(14),dp(8));sc.addView(list);
-            if(a==null||a.length()==0)label(list,"Chưa có thông báo.",16);
-            for(int i=0;a!=null&&i<a.length();i++){
-                JSONObject x=a.optJSONObject(i);if(x==null)continue;
-                LinearLayout row=column();row.setPadding(dp(12),dp(10),dp(12),dp(10));
-                row.setBackground(shape(x.optLong("read_at")==0?0xfffff1c9:Color.WHITE,12,0xffe9dfc8));
-                LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(8);list.addView(row,p);
-                heading(row,x.optString("title"),17);label(row,x.optString("body"),15);
-                row.setOnClickListener(v->{if(centerNotice!=null)centerNotice.dismiss();openNotification(x);});
-            }
-            centerDialog("Thông báo",sc,"Đọc hết",()->request("notification_read_all",obj(),z->notifications(),null),"Đóng");
-        },null);
+        if(!page.equals("notifications")){
+            noticePreviousRoot=root;noticePreviousContent=content;noticePreviousScroll=scroll;noticePreviousPage=page;
+            noticeUnread=false;noticeSearch="";noticeItems=new JSONArray();screen("notifications","Thông báo");
+        }
+        drawNotifications();
+    }
+    private void drawNotifications(){
+        content.removeAllViews();
+        LinearLayout tools=horizontal();content.addView(tools,-1,-2);
+        compactAction(tools,"Tất cả",!noticeUnread,()->{noticeUnread=false;drawNotifications();});
+        compactAction(tools,"Chưa đọc",noticeUnread,()->{noticeUnread=true;drawNotifications();});
+        compactAction(tools,"Đọc hết",false,()->request("notification_read_all",obj(),z->drawNotifications(),null));
+        SearchView search=new SearchView(this);search.setQueryHint("Tìm trong thông báo");search.setIconifiedByDefault(false);
+        search.setQuery(noticeSearch,false);search.clearFocus();content.addView(search,-1,-2);
+        LinearLayout list=column();content.addView(list,-1,-2);list.setTag("notice-list");
+        search.setOnQueryTextListener(new SearchView.OnQueryTextListener(){
+            public boolean onQueryTextSubmit(String q){search.clearFocus();return true;}
+            public boolean onQueryTextChange(String q){noticeSearch=q;renderNoticeRows(list,noticeItems);return true;}
+        });
+        renderNoticeRows(list,noticeItems);drawNoticeRows();
+    }
+    private void drawNoticeRows(){
+        View v=content.findViewWithTag("notice-list");if(v instanceof LinearLayout)
+            request("notifications_list",obj(),r->{noticeItems=r.optJSONArray("items");renderNoticeRows((LinearLayout)v,noticeItems);},null);
+    }
+    private void renderNoticeRows(LinearLayout list,JSONArray a){
+        list.removeAllViews();String last="";int count=0;
+        for(int i=0;a!=null&&i<a.length();i++){
+            JSONObject x=a.optJSONObject(i);if(x==null)continue;
+            if(noticeUnread&&x.optLong("read_at")!=0)continue;
+            if(!noticeSearch.isEmpty()&&!normalized(x.optString("title")+" "+x.optString("body")).contains(normalized(noticeSearch)))continue;
+            count++;String group=noticeGroup(x.optLong("created_at"));
+            if(!group.equals(last)){heading(list,group,18);last=group;}
+            LinearLayout row=horizontal();row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(10),dp(12),dp(8),dp(12));
+            row.setBackground(shape(x.optLong("read_at")==0?0xfffff1c9:Color.WHITE,12,0xffe9dfc8));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(6);list.addView(row,lp);
+            JSONObject actor=x.optJSONObject("actor");
+            if(actor!=null){avatar(row,obj("name",actor.optString("name"),"photo",actor.optString("photo")),46);}
+            else {TextView icon=textView(noticeIcon(x.optString("type")),23,gold,false);icon.setGravity(Gravity.CENTER);icon.setBackground(shape(0xfff4e3ae,24,0));row.addView(icon,dp(46),dp(46));}
+            LinearLayout copy=column();copy.setPadding(dp(10),0,dp(4),0);row.addView(copy,new LinearLayout.LayoutParams(0,-2,1));
+            heading(copy,x.optString("title"),16);label(copy,x.optString("body"),15);label(copy,noticeAge(x.optLong("created_at")),12);
+            TextView menu=textView("•••",16,muted,true);menu.setGravity(Gravity.CENTER);menu.setContentDescription("Tùy chọn thông báo");row.addView(menu,dp(36),dp(36));
+            menu.setOnClickListener(v->{PopupMenu m=new PopupMenu(this,v);if(x.optLong("read_at")==0)m.getMenu().add("Đánh dấu đã đọc");m.getMenu().add("Xóa thông báo");
+                m.setOnMenuItemClickListener(item->{if(item.getTitle().equals("Xóa thông báo"))new AlertDialog.Builder(this).setMessage("Xóa thông báo này?").setNegativeButton("Hủy",null)
+                    .setPositiveButton("Xóa",(d,n)->request("notification_delete",obj("id",x.optLong("id")),z->drawNoticeRows(),null)).show();
+                    else request("notification_read",obj("id",x.optLong("id")),z->drawNoticeRows(),null);return true;});m.show();});
+            row.setOnClickListener(v->{openNotification(x);if(!page.equals("notifications")){noticePreviousRoot=null;noticePreviousContent=null;noticePreviousScroll=null;noticePreviousPage="";}});
+        }
+        if(count==0)label(list,noticeUnread?"Bạn đã đọc hết thông báo.":"Chưa có thông báo.",16);
     }
     private Runnable locationFailure;
     private void locate(LocationAction action,Runnable failure){
