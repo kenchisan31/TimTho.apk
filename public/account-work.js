@@ -17,7 +17,7 @@ function workActions(c) {
 document.addEventListener("click",async e=>{
   const b=e.target.closest("[data-work-action]");if(!b)return;
   const action=b.dataset.workAction,id=b.dataset.workId;
-  if(!confirm(action.includes("cancel")?"Xác nhận hủy công việc?":"Xác nhận cập nhật trạng thái công việc?"))return;
+  if(!await TimDialog.confirm(action.includes("cancel")?"Xác nhận hủy công việc?":"Xác nhận cập nhật trạng thái công việc?"))return;
   b.disabled=true;
   try{
     if(action==="job-done")await api("job_done_confirm",{job:Number(id)});
@@ -50,7 +50,7 @@ async function requestAccountDeletion() {
       const close=document.createElement("button");close.className="btn";close.textContent="Quay lại";close.onclick=()=>shade.remove();box.append(close);
       shade.append(box);document.body.append(shade);close.focus();return;
     }
-    if(!confirm("Xóa vĩnh viễn tài khoản và dữ liệu liên quan? Bạn sẽ được đăng xuất và không thể hoàn tác."))return;
+    if(!await TimDialog.confirm("Xóa vĩnh viễn tài khoản và dữ liệu liên quan? Bạn sẽ được đăng xuất và không thể hoàn tác."))return;
     await api("delete_account");S=null;location.replace("/index.html?account_deleted=1#login");
   }catch(err){alert("Không xóa được tài khoản: "+viErr(err))}
   finally{if(b)b.disabled=false}

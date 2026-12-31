@@ -79,11 +79,11 @@
         if(act==="new"){await load(root);root.scrollIntoView({block:"start",behavior:"smooth"});return;}
         if(act==="refresh")return load(root);
         if(act==="more"&&next!=null)return load(root,true);
-        if(act==="city"){const c=prompt("Tỉnh/thành ưu tiên",city);if(c===null)return;city=c.trim().slice(0,60);try{localStorage.setItem("timtho_feed_city",city);}catch{}return load(root);}
+        if(act==="city"){const c=await TimDialog.city(city);if(c===null)return;city=c.trim().slice(0,60);try{localStorage.setItem("timtho_feed_city",city);}catch{}return load(root);}
         if(act==="like"){const liked=b.getAttribute("aria-pressed")!=="true";await api("feed_like",{id,liked});const p=items.find(x=>x.id===id);if(p){p.likes+=liked?1:-1;p.liked=liked;b.setAttribute("aria-pressed",liked);b.textContent=`${liked?"♥":"♡"} Thích (${p.likes})`;}return;}
         if(act==="comments"){const box=article.querySelector(".feed-comments");if(!box.hidden){box.hidden=true;return;}return comments(article,id);}
-        if(act==="delete"&&confirm("Xóa bài viết này?") ){await api("feed_delete",{id});return load(root);}
-        if(act==="report"){const reason=prompt("Lý do báo cáo bài viết");if(reason?.trim()){await api("feed_report",{id,reason});status(root,"Đã gửi báo cáo.");}}
+        if(act==="delete"&&await TimDialog.confirm("Xóa bài viết này?") ){await api("feed_delete",{id});return load(root);}
+        if(act==="report"){const reason=await TimDialog.prompt("Lý do báo cáo bài viết","", "Nhập lý do báo cáo…");if(reason?.trim()){await api("feed_report",{id,reason});status(root,"Đã gửi báo cáo.");}}
       } catch(err){status(root,err.message||"Có lỗi xảy ra.");}
     };
     load(root);
