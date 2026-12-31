@@ -1,7 +1,7 @@
 // Bảng tin dùng chung cho khách thuê, thợ và nhà phân phối.
 (() => {
   const kinds = {hire:"Tìm thợ",work:"Tìm việc",share:"Chia sẻ nghề"};
-  let city = "", coords = null, filter = "", items = [], next = null, generation = 0;
+  let city = "", filter = "", items = [], next = null, generation = 0;
   try { city = localStorage.getItem("timtho_feed_city") || ""; } catch {}
   const safe = v => esc(String(v ?? ""));
   const time = t => { const n = Math.max(0, Date.now()-Number(t)); return n<60000?"Vừa xong":n<3600000?Math.floor(n/60000)+" phút trước":n<86400000?Math.floor(n/3600000)+" giờ trước":new Date(Number(t)).toLocaleDateString("vi-VN"); };
@@ -29,7 +29,7 @@
     dialog.innerHTML=`<form><h2>Đăng bài viết</h2><label>Loại bài<select name="kind">${Object.entries(kinds).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select></label>
       <label>Tiêu đề<input name="title" required maxlength="120" placeholder="VD: Cần thợ lắp cửa kính"></label><label>Nội dung<textarea name="body" required maxlength="4000" rows="5" placeholder="Mô tả công việc, thời gian, mức giá…"></textarea></label>
       <label>Tỉnh/thành<input name="city" required maxlength="60" placeholder="VD: Hà Nội"></label><label>Ảnh (tối đa 3)<input name="photos" type="file" accept="image/*" multiple></label>
-      <label class="feed-check"><input name="near" type="checkbox"> Chia sẻ vị trí gần đúng để ưu tiên người ở gần</label><p class="feed-form-status" role="status"></p><div class="feed-actions"><button type="button" data-close>Hủy</button><button class="btn g" type="submit">Đăng bài</button></div></form>`;
+<p class="feed-form-status" role="status"></p><div class="feed-actions"><button type="button" data-close>Hủy</button><button class="btn g" type="submit">Đăng bài</button></div></form>`;
     document.body.append(dialog);const form=dialog.querySelector("form");form.elements.city.value=city;
     dialog.querySelector("[data-close]").onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove();
     form.onsubmit=async e=>{
@@ -37,15 +37,9 @@
       const files=[...form.elements.photos.files];if(files.length>3){msg.textContent="Chọn tối đa 3 ảnh.";return;}
       submit.disabled=true;msg.textContent="Đang đăng…";
       try {
-        let pos=null;
-        if(form.elements.near.checked) {
-          if(!navigator.geolocation)throw Error("Thiết bị không hỗ trợ vị trí.");
-          pos=await new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(ok,()=>no(Error("Chưa lấy được vị trí. Bỏ chọn vị trí để đăng theo tỉnh/thành.")),{timeout:15000,maximumAge:60000}));
-        }
         const photos=[];for(const file of files)photos.push((await api("upload",{data:await imageData(file)})).url);
         const a={kind:form.elements.kind.value,title:form.elements.title.value,body:form.elements.body.value,city:form.elements.city.value,photos};
-        if(pos){a.lat=pos.coords.latitude;a.lng=pos.coords.longitude;}
-        await api("feed_publish",a);city="";coords=null;try{localStorage.removeItem("timtho_feed_city");}catch{}
+        await api("feed_publish",a);city="";try{localStorage.removeItem("timtho_feed_city");}catch{}
         filter="";dialog.close();await load(root);
       } catch(err){msg.textContent=err.message||"Không đăng được bài.";} finally{submit.disabled=false;}
     };
@@ -54,12 +48,12 @@
   async function load(root, more=false) {
     const g=++generation;status(root,"Đang tải…");
     try {
-      const r=await api("feed_list",{city,kind:filter,...(more?{cursor:next}:{}),...(coords||{})});if(g!==generation||!root.isConnected)return;
+      const r=await api("feed_list",{city,kind:filter,...(more?{cursor:next}:{})});if(g!==generation||!root.isConnected)return;
       if(!more){items=[];root.dataset.head=r.items[0]?.id||"";root.querySelector('[data-act="new"]').hidden=true;}
       items.push(...r.items);next=r.next;
       const list=root.querySelector(".feed-list");list.innerHTML=items.map(card).join("")||'<p>Chưa có bài phù hợp. Hãy đăng bài đầu tiên.</p>';
       root.querySelector('[data-act="more"]').hidden=next==null;status(root,"");
-      root.querySelector(".feed-location").textContent=coords?"Ưu tiên gần vị trí của bạn":city?"Ưu tiên "+city:"Bài mới nhất";
+      root.querySelector(".feed-location").textContent=city?"Khu vực "+city:"Bài mới nhất";
     } catch(e){status(root,e.message||"Không tải được bảng tin.");}
   }
   async function comments(article,id) {
@@ -72,7 +66,7 @@
   }
   window.renderFeed = function(host) {
     host.innerHTML=`<section class="feed-page"><div class="feed-top"><div><h1>Bảng tin việc làm</h1><p class="feed-location">Bài mới nhất</p></div><button class="btn g" data-act="compose">＋ Đăng bài</button></div>
-      <div class="feed-tools"><button data-act="city">📍 Chọn khu vực</button><button data-act="locate">Gần tôi</button><button data-act="refresh">Làm mới</button></div>
+      <div class="feed-tools"><button data-act="city">📍 Chọn khu vực</button><button data-act="refresh">Làm mới</button></div>
       <div class="feed-filters">${[["","Tất cả"],...Object.entries(kinds)].map(([k,v])=>`<button data-filter="${k}" class="${filter===k?"active":""}">${v}</button>`).join("")}</div>
       <p class="feed-status" role="status"></p><button data-act="new" hidden>Có bài viết mới · Xem</button><div class="feed-list"></div><button data-act="more" hidden>Xem thêm</button></section>`;
     const root=host.querySelector(".feed-page");
@@ -85,12 +79,7 @@
         if(act==="new"){await load(root);root.scrollIntoView({block:"start",behavior:"smooth"});return;}
         if(act==="refresh")return load(root);
         if(act==="more"&&next!=null)return load(root,true);
-        if(act==="city"){const c=prompt("Tỉnh/thành ưu tiên",city);if(c===null)return;city=c.trim().slice(0,60);coords=null;try{localStorage.setItem("timtho_feed_city",city);}catch{}return load(root);}
-        if(act==="locate"){
-          if(!navigator.geolocation)throw Error("Thiết bị không hỗ trợ vị trí.");status(root,"Đang lấy vị trí…");
-          const p=await new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(ok,()=>no(Error("Chưa lấy được vị trí.")),{timeout:15000,maximumAge:60000}));
-          coords={lat:p.coords.latitude,lng:p.coords.longitude};return load(root);
-        }
+        if(act==="city"){const c=prompt("Tỉnh/thành ưu tiên",city);if(c===null)return;city=c.trim().slice(0,60);try{localStorage.setItem("timtho_feed_city",city);}catch{}return load(root);}
         if(act==="like"){const liked=b.getAttribute("aria-pressed")!=="true";await api("feed_like",{id,liked});const p=items.find(x=>x.id===id);if(p){p.likes+=liked?1:-1;p.liked=liked;b.setAttribute("aria-pressed",liked);b.textContent=`${liked?"♥":"♡"} Thích (${p.likes})`;}return;}
         if(act==="comments"){const box=article.querySelector(".feed-comments");if(!box.hidden){box.hidden=true;return;}return comments(article,id);}
         if(act==="delete"&&confirm("Xóa bài viết này?") ){await api("feed_delete",{id});return load(root);}
@@ -101,7 +90,7 @@
     const timer=setInterval(async()=>{
       if(!root.isConnected){clearInterval(timer);return;}
       if(document.hidden||root.dataset.head===undefined)return;
-      try{const r=await api("feed_list",{city,kind:filter,headOnly:true,...(coords||{})});
+      try{const r=await api("feed_list",{city,kind:filter,headOnly:true});
         if(r.items[0]?.id&&r.items[0].id!==root.dataset.head)root.querySelector('[data-act="new"]').hidden=false;
       }catch{}
     },60000);

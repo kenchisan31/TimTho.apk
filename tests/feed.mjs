@@ -20,8 +20,10 @@ const b=await rpc(tech,"feed_publish",{kind:"work",title:"Thợ nhôm kính",bod
 const c=await rpc(shop,"feed_publish",{kind:"share",title:"Vật tư",body:"Chia sẻ",city:"Đà Nẵng"});
 for(const [post,stamp] of [[a,1000],[b,2000],[c,3000]])
   await db.query("update feed_posts set created_at=$1 where id=$2",[stamp,post.id]);
-const list=await rpc(owner,"feed_list",{city:"Hà Nội",lat:21.03,lng:105.84});
+const list=await rpc(owner,"feed_list",{city:"Hà Nội"});
 assert.equal(list.items[0].id,b.id);assert.equal(list.items.length,2);
+const stored=await db.query("select lat_cell,lng_cell from feed_posts where id=$1",[a.id]);
+assert.equal(stored.rows[0].lat_cell,null);assert.equal(stored.rows[0].lng_cell,null);
 assert.deepEqual((await rpc(owner,"feed_list")).items.map(p=>p.id),[c.id,b.id,a.id]);
 assert.deepEqual((await rpc(owner,"feed_list",{city:"Hà Nội"})).items.map(p=>p.id),[b.id,a.id]);
 assert.ok(!JSON.stringify(list).includes("lat_cell"));

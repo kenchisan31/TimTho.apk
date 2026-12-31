@@ -227,7 +227,6 @@ public class MainActivity extends Activity {
         feed();
     }
     private String feedCity="",feedKind="";
-    private Location feedLocation;
     private int feedGeneration=0;
     private final String[] feedKinds={"","hire","work","share"};
     private final String[] feedLabels={"Tất cả","Tìm thợ","Tìm việc","Chia sẻ nghề"};
@@ -237,18 +236,16 @@ public class MainActivity extends Activity {
     }
     private JSONObject feedQuery(JSONObject cursor){
         JSONObject a=obj("city",feedCity,"kind",feedKind,"cursor",cursor);
-        if(feedLocation!=null)try{a.put("lat",feedLocation.getLatitude());a.put("lng",feedLocation.getLongitude());}catch(JSONException ignored){}
         return a;
     }
     private void feed(){
         if(me==null){roleChooser();return;}
         screen("feed","Bảng tin");int gen=++feedGeneration;
         heading(content,"Bảng tin việc làm",24);
-        label(content,feedLocation!=null?"Ưu tiên gần vị trí của bạn":feedCity.isEmpty()?"Bài mới nhất":"Ưu tiên "+feedCity,15);
+        label(content,feedCity.isEmpty()?"Bài mới nhất":"Khu vực "+feedCity,15);
         button(content,"＋ Đăng bài viết",true,this::feedCompose);
         LinearLayout tools=horizontal();content.addView(tools,-1,-2);
         compactAction(tools,"Chọn khu vực",false,this::feedChooseCity);
-        compactAction(tools,"Gần tôi",false,()->locate(l->{feedLocation=l;feed();},()->notice("Chưa lấy được vị trí. Bạn có thể chọn tỉnh/thành.")));
         compactAction(tools,"Làm mới",false,this::feed);
         HorizontalScrollView filters=new HorizontalScrollView(this);filters.setHorizontalScrollBarEnabled(false);
         LinearLayout row=horizontal();filters.addView(row);content.addView(filters,-1,-2);
@@ -266,8 +263,8 @@ public class MainActivity extends Activity {
         LinearLayout body=column();body.setPadding(dp(16),0,dp(16),0);
         EditText city=cityField(body,feedCity);
         new AlertDialog.Builder(this).setTitle("Khu vực ưu tiên").setView(body)
-            .setNegativeButton("Hủy",null).setNeutralButton("Bỏ lọc",(d,n)->{feedCity="";feedLocation=null;feed();})
-            .setPositiveButton("Áp dụng",(d,n)->{feedCity=val(city);feedLocation=null;feed();}).show();
+            .setNegativeButton("Hủy",null).setNeutralButton("Bỏ lọc",(d,n)->{feedCity="";feed();})
+            .setPositiveButton("Áp dụng",(d,n)->{feedCity=val(city);feed();}).show();
     }
     private void feedLoad(LinearLayout results,JSONObject cursor,int gen,Button fresh){
         request("feed_list",feedQuery(cursor),r->{
@@ -338,20 +335,16 @@ public class MainActivity extends Activity {
         ScrollView sc=new ScrollView(this);sc.addView(form);
         Spinner kind=new Spinner(this);kind.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Tìm thợ","Tìm việc","Chia sẻ nghề"}));form.addView(kind);
         EditText title=field(form,"Tiêu đề","",false),body=multiField(form,"Nội dung công việc","");
-        EditText city=cityField(form,feedCity);List<String> photos=new ArrayList<>();Location[] place={null};
+        EditText city=cityField(form,feedCity);List<String> photos=new ArrayList<>();
         TextView photoStatus=label(form,"Chưa chọn ảnh",14);
         button(form,"Chọn tối đa 3 ảnh",false,()->pickPhotos(3,urls->{photos.clear();photos.addAll(urls);photoStatus.setText(photos.size()+" ảnh đã chọn");}));
-        TextView placeStatus=label(form,"Vị trí là tùy chọn",14);
-        button(form,"Chia sẻ vị trí gần đúng",false,()->locate(l->{place[0]=l;placeStatus.setText("Đã chọn vị trí gần đúng");},()->notice("Chưa lấy được vị trí.")));
-        Button clear=button(form,"Bỏ vị trí",false,()->{place[0]=null;placeStatus.setText("Vị trí là tùy chọn");});
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Đăng bài viết").setView(sc)
             .setNegativeButton("Hủy",null).setPositiveButton("Đăng bài",null).create();
         dialog.show();dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             if(val(title).isEmpty()||val(body).isEmpty()||val(city).isEmpty()){notice("Nhập tiêu đề, nội dung và tỉnh/thành.");return;}
             JSONObject a=obj("kind",feedKinds[kind.getSelectedItemPosition()+1],"title",val(title),"body",val(body),"city",val(city),"photos",new JSONArray(photos));
-            if(place[0]!=null)try{a.put("lat",place[0].getLatitude());a.put("lng",place[0].getLongitude());}catch(JSONException ignored){}
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
-            request("feed_publish",a,r->{feedCity="";feedLocation=null;feedKind="";dialog.dismiss();feed();},
+            request("feed_publish",a,r->{feedCity="";feedKind="";dialog.dismiss();feed();},
                 ()->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true));
         });
     }
@@ -387,7 +380,8 @@ public class MainActivity extends Activity {
             button(c,shop?"Mở gian hàng":"Tạo hồ sơ thợ",true,this::editProfile);
         }else{
             if(!shop){LinearLayout status=card();heading(status,availability(w),18);
-                label(status,"Trạng thái được cập nhật khi khách thuê, hoàn thành hoặc hủy lượt thuê.",15);}
+                label(status,"Trạng thái được cập nhật khi khách thuê, hoàn thành hoặc hủy lượt thuê.",15);
+                if(!w.optBoolean("busy"))button(status,"📍 Cập nhật vị trí nhận việc",false,this::refreshWorkerLocation);}
             LinearLayout c=card(),row=horizontal();c.addView(row);avatar(row,w,72);
             LinearLayout copy=column();copy.setPadding(dp(12),0,0,0);row.addView(copy,new LinearLayout.LayoutParams(0,-2,1));
             heading(copy,w.optString("name"),21);label(copy,w.optString("cat")+" · "+w.optString("city"),15);
@@ -398,6 +392,12 @@ public class MainActivity extends Activity {
             button(c,shop?"Sửa gian hàng":"Sửa thông tin",true,this::editProfile);
         }
         button(content,"Tìm dự án đang triển khai",false,()->jobs(false));
+    }
+    private void refreshWorkerLocation(){
+        locate(l->request("worker_location_save",obj("lat",l.getLatitude(),"lng",l.getLongitude()),r->{
+            JSONObject w=myWorker();if(w!=null){w.put("serviceLat",l.getLatitude());w.put("serviceLng",l.getLongitude());w.put("serviceLocationAt",r.optLong("locationAt"));}
+            myHub();notice("Đã cập nhật vị trí nhận việc.");
+        },null),()->notice("Chưa lấy được vị trí. Kiểm tra GPS rồi thử lại."));
     }
     private void jobs(boolean mine){
         screen("jobs:"+mine,mine?"Dự án của tôi":"Tìm dự án");
@@ -911,6 +911,10 @@ public class MainActivity extends Activity {
         if(!shop){
             String distance=w.isNull("distanceKm")?"Cùng khu vực":"Cách bạn khoảng "+w.optString("distanceKm")+" km";
             label(copy,stars(w)+" · "+availability(w),14);label(c,"📍 "+distance+"  ›",14);
+            if(!w.isNull("distanceKm")){
+                long updated=w.optLong("serviceLocationAt");
+                label(c,updated>0?"Vị trí cập nhật "+new java.text.SimpleDateFormat("dd/MM HH:mm",new Locale("vi","VN")).format(new Date(updated)):"Vị trí chưa xác nhận thời điểm",13);
+            }
             c.setContentDescription("Xem hồ sơ "+w.optString("name"));c.setOnClickListener(v->detailProfile(w));
             return;
         }else{

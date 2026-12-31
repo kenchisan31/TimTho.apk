@@ -30,6 +30,12 @@ await rpc(worker, "signup", {email:"worker@example.com", name:"Thợ", role:"tho
 await rpc(customer, "signup", {email:"owner@example.com", name:"Khách", role:"biz", pw:"123456"});
 const tasks = groups.flatMap(g => g.sections.flatMap(s => s.tasks.map(t => t[0])));
 await rpc(worker, "worker_save", {w:{id:1794000000000300, name:"Thợ", cat:groups[0].name, city:"Hà Nội", photo:"", albums:[], cv:{serviceModes:["service_247"], serviceSkills:groups.map(g=>g.name), serviceTasks:tasks}}, c:{phone:"0900000000"}, s:{}});
+const location=await rpc(worker,"worker_location_save",{lat:21.03,lng:105.84});
+assert.ok(location.locationAt>0);
+const nearby=await rpc(customer,"service_nearby",{group:groups[0].name,task:groups[0].sections[0].tasks[0][0],lat:21.03,lng:105.84});
+assert.equal(nearby.items[0].distanceKm,0);
+assert.equal(nearby.items[0].serviceLocationAt,location.locationAt);
+assert.equal(nearby.items[0].serviceLat,null);
 for (const g of groups) {
   for (const section of g.sections) {
     const result = await rpc(customer, "service_nearby", {group:g.name, task:section.tasks[0][0], city:"Hà Nội"});
