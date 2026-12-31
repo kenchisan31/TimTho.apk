@@ -77,7 +77,7 @@ public class MainActivity extends Activity {
         if(stroke!=0)d.setStroke(dp(1),stroke);return d;
     }
     private LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
-    private boolean tabPage(String key){return key.equals("home")||key.equals("mine")||key.equals("market")||key.equals("chats")||key.equals("account");}
+    private boolean tabPage(String key){return key.equals("feed")||key.equals("home")||key.equals("mine")||key.equals("market")||key.equals("chats")||key.equals("account");}
     private TextView textView(String text,int size,int color,boolean bold){
         TextView t=new TextView(this);t.setText(text);t.setTextSize(size);t.setTextColor(color);
         if(bold)t.setTypeface(null,Typeface.BOLD);return t;
@@ -112,9 +112,9 @@ public class MainActivity extends Activity {
         }
     }
     private void addTabs(String key){
-        LinearLayout outer=column();outer.setPadding(dp(10),dp(4),dp(10),dp(5));outer.setBackgroundColor(bg);
-        LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setBackground(shape(Color.WHITE,22,0xffe7dcc2));
-        List<String[]> tabs=new ArrayList<>();
+        HorizontalScrollView outer=new HorizontalScrollView(this);outer.setHorizontalScrollBarEnabled(false);outer.setFillViewport(true);
+        LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setBackgroundColor(Color.WHITE);
+        List<String[]> tabs=new ArrayList<>();tabs.add(new String[]{"feed","📰","Bảng tin"});
         if(role().equals("tho")||role().equals("sup"))tabs.add(new String[]{"mine",role().equals("tho")?"📍":"🏪",role().equals("tho")?"Vị trí":"Gian hàng"});
         if(!role().equals("tho"))tabs.add(new String[]{"home","🔎","Tìm thợ"});
         tabs.add(new String[]{"market","🧱","Chợ"});tabs.add(new String[]{"chats","💬","Tin nhắn"});tabs.add(new String[]{"account","👤","Cá nhân"});
@@ -123,10 +123,11 @@ public class MainActivity extends Activity {
             TextView icon=textView(tab[1],22,ink,false);icon.setGravity(Gravity.CENTER);item.addView(icon);
             TextView caption=textView(tab[2],12,key.equals(tab[0])?gold:muted,key.equals(tab[0]));caption.setGravity(Gravity.CENTER);item.addView(caption);
             item.setSelected(key.equals(tab[0]));item.setOnClickListener(v->{switch(tab[0]){
-                case "mine":myHub();break;case "home":serviceHome();break;case "market":market();break;case "chats":chats();break;default:account();}});
-            bar.addView(item,new LinearLayout.LayoutParams(0,dp(52),1));
+                case "feed":feed();break;case "mine":myHub();break;case "home":serviceHome();break;case "market":market();break;case "chats":chats();break;default:account();}});
+            bar.addView(item,new LinearLayout.LayoutParams(dp(70),dp(54)));
+            if(key.equals(tab[0]))outer.post(()->outer.scrollTo(Math.max(0,item.getLeft()-(outer.getWidth()-item.getWidth())/2),0));
         }
-        outer.addView(bar,-1,-2);root.addView(outer,-1,-2);
+        outer.addView(bar);root.addView(outer,-1,-2);
     }
     private TextView label(LinearLayout parent,String value,int size){
         TextView v=new TextView(this);v.setText(value);v.setTextSize(size);v.setTextColor(size<16?muted:ink);
@@ -223,7 +224,159 @@ public class MainActivity extends Activity {
     }
     private void home(){
         if(me==null){roleChooser();return;}
-        if(role().equals("tho")||role().equals("sup"))myHub();else serviceHome();
+        feed();
+    }
+    private String feedCity="",feedKind="";
+    private Location feedLocation;
+    private int feedGeneration=0;
+    private final String[] feedKinds={"","hire","work","share"};
+    private final String[] feedLabels={"Tất cả","Tìm thợ","Tìm việc","Chia sẻ nghề"};
+    private String feedLabel(String kind){
+        for(int i=0;i<feedKinds.length;i++)if(feedKinds[i].equals(kind))return feedLabels[i];
+        return "Bài viết";
+    }
+    private JSONObject feedQuery(JSONObject cursor){
+        JSONObject a=obj("city",feedCity,"kind",feedKind,"cursor",cursor);
+        if(feedLocation!=null)try{a.put("lat",feedLocation.getLatitude());a.put("lng",feedLocation.getLongitude());}catch(JSONException ignored){}
+        return a;
+    }
+    private void feed(){
+        if(me==null){roleChooser();return;}
+        screen("feed","Bảng tin");int gen=++feedGeneration;
+        heading(content,"Bảng tin việc làm",24);
+        label(content,feedLocation!=null?"Ưu tiên gần vị trí của bạn":feedCity.isEmpty()?"Bài mới nhất":"Ưu tiên "+feedCity,15);
+        button(content,"＋ Đăng bài viết",true,this::feedCompose);
+        LinearLayout tools=horizontal();content.addView(tools,-1,-2);
+        compactAction(tools,"Chọn khu vực",false,this::feedChooseCity);
+        compactAction(tools,"Gần tôi",false,()->locate(l->{feedLocation=l;feed();},()->notice("Chưa lấy được vị trí. Bạn có thể chọn tỉnh/thành.")));
+        compactAction(tools,"Làm mới",false,this::feed);
+        HorizontalScrollView filters=new HorizontalScrollView(this);filters.setHorizontalScrollBarEnabled(false);
+        LinearLayout row=horizontal();filters.addView(row);content.addView(filters,-1,-2);
+        for(int i=0;i<feedKinds.length;i++){
+            final String kind=feedKinds[i];TextView t=textView(feedLabels[i],15,feedKind.equals(kind)?Color.WHITE:ink,feedKind.equals(kind));
+            t.setPadding(dp(14),dp(9),dp(14),dp(9));t.setBackground(shape(feedKind.equals(kind)?gold:Color.WHITE,20,0xffe5d9bd));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);lp.setMargins(0,dp(12),dp(7),dp(4));row.addView(t,lp);
+            t.setOnClickListener(v->{feedKind=kind;feed();});
+        }
+        Button fresh=button(content,"Có bài viết mới · Xem",false,this::feed);fresh.setVisibility(View.GONE);
+        LinearLayout results=column();content.addView(results,-1,-2);label(results,"Đang tải…",15);
+        feedLoad(results,null,gen,fresh);
+    }
+    private void feedChooseCity(){
+        LinearLayout body=column();body.setPadding(dp(16),0,dp(16),0);
+        EditText city=cityField(body,feedCity);
+        new AlertDialog.Builder(this).setTitle("Khu vực ưu tiên").setView(body)
+            .setNegativeButton("Hủy",null).setNeutralButton("Bỏ lọc",(d,n)->{feedCity="";feedLocation=null;feed();})
+            .setPositiveButton("Áp dụng",(d,n)->{feedCity=val(city);feedLocation=null;feed();}).show();
+    }
+    private void feedLoad(LinearLayout results,JSONObject cursor,int gen,Button fresh){
+        request("feed_list",feedQuery(cursor),r->{
+            if(gen!=feedGeneration)return;if(cursor==null)results.removeAllViews();
+            JSONArray a=r.optJSONArray("items");
+            if(a==null||a.length()==0){if(cursor==null){label(results,"Chưa có bài phù hợp. Hãy đăng bài đầu tiên.",16);feedWatch(gen,"",fresh);}return;}
+            if(cursor==null&&a.optJSONObject(0)!=null)feedWatch(gen,a.optJSONObject(0).optString("id"),fresh);
+            for(int i=0;i<a.length();i++){JSONObject p=a.optJSONObject(i);if(p!=null)feedCard(results,p);}
+            JSONObject next=r.optJSONObject("next");
+            if(next!=null){button(results,"Xem thêm",false,()->{
+                if(results.getChildCount()>0)results.removeViewAt(results.getChildCount()-1);
+                feedLoad(results,next,gen,fresh);
+            });}
+        },()->{if(cursor==null){results.removeAllViews();button(results,"Thử tải lại",false,this::feed);}});
+    }
+    private void feedWatch(int gen,String first,Button fresh){
+        main.postDelayed(()->{
+            if(isFinishing()||!page.equals("feed")||gen!=feedGeneration)return;
+            if(!hasWindowFocus()){feedWatch(gen,first,fresh);return;}
+            JSONObject query=feedQuery(null);try{query.put("headOnly",true);}catch(JSONException ignored){}
+            network.execute(()->{
+                try{JSONObject r=api.call("feed_list",query);JSONArray a=r.optJSONArray("items");
+                    String id=a!=null&&a.optJSONObject(0)!=null?a.optJSONObject(0).optString("id"):"";
+                    main.post(()->{if(page.equals("feed")&&gen==feedGeneration){
+                        if(!id.isEmpty()&&!id.equals(first))fresh.setVisibility(View.VISIBLE);
+                        feedWatch(gen,first,fresh);
+                    }});
+                }catch(Exception ignored){main.post(()->{if(page.equals("feed")&&gen==feedGeneration)feedWatch(gen,first,fresh);});}
+            });
+        },60000);
+    }
+    private void feedCard(LinearLayout parent,JSONObject p){
+        LinearLayout c=column();c.setPadding(dp(14),dp(12),dp(14),dp(12));c.setBackground(shape(Color.WHITE,16,0xffe5d9bd));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(10);parent.addView(c,lp);
+        LinearLayout head=horizontal();c.addView(head,-1,-2);avatar(head,p,46);
+        LinearLayout copy=column();copy.setPadding(dp(10),0,0,0);head.addView(copy,new LinearLayout.LayoutParams(0,-2,1));
+        heading(copy,p.optString("author"),17);label(copy,p.optString("city"),14);
+        String tag=feedLabel(p.optString("kind"))+(p.optBoolean("boosted")?" · Được quảng bá":"");
+        if(!p.isNull("distanceKm"))tag+=" · Khoảng "+p.optInt("distanceKm")+" km";
+        label(c,tag,14).setTextColor(gold);heading(c,p.optString("title"),19);label(c,p.optString("body"),16);
+        JSONArray photos=p.optJSONArray("photos");List<String> urls=new ArrayList<>();
+        for(int i=0;photos!=null&&i<photos.length();i++)urls.add(photos.optString(i));
+        if(!urls.isEmpty()){
+            LinearLayout strip=horizontal();c.addView(strip,-1,dp(105));
+            for(int i=0;i<urls.size();i++){
+                final int index=i;ImageView image=new ImageView(this);image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(0,-1,1);ip.setMargins(0,0,dp(5),0);strip.addView(image,ip);
+                loadAccountAvatar(image,urls.get(i));image.setOnClickListener(v->showGallery(p.optString("title"),urls,index));
+            }
+        }
+        String id=p.optString("id");LinearLayout actions=horizontal();c.addView(actions,-1,-2);
+        compactAction(actions,(p.optBoolean("liked")?"♥ ":"♡ ")+p.optInt("likes"),false,()->{
+            Button like=(Button)actions.getChildAt(0);boolean liked=!p.optBoolean("liked");like.setEnabled(false);
+            request("feed_like",obj("id",id,"liked",liked),r->{
+                int count=Math.max(0,p.optInt("likes")+(liked?1:-1));p.put("liked",liked);p.put("likes",count);
+                like.setText((liked?"♥ ":"♡ ")+count);like.setEnabled(true);
+            },()->like.setEnabled(true));
+        });
+        compactAction(actions,"Bình luận "+p.optInt("comments"),false,()->feedComments(id));
+        compactAction(actions,p.optBoolean("mine")?"Xóa":"Báo cáo",false,()->{
+            if(p.optBoolean("mine"))new AlertDialog.Builder(this).setMessage("Xóa bài viết này?")
+                .setNegativeButton("Hủy",null).setPositiveButton("Xóa",(d,n)->request("feed_delete",obj("id",id),r->feed(),null)).show();
+            else feedReport(id);
+        });
+    }
+    private void feedCompose(){
+        LinearLayout form=column();form.setPadding(dp(16),dp(8),dp(16),dp(12));
+        ScrollView sc=new ScrollView(this);sc.addView(form);
+        Spinner kind=new Spinner(this);kind.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Tìm thợ","Tìm việc","Chia sẻ nghề"}));form.addView(kind);
+        EditText title=field(form,"Tiêu đề","",false),body=multiField(form,"Nội dung công việc","");
+        EditText city=cityField(form,feedCity);List<String> photos=new ArrayList<>();Location[] place={null};
+        TextView photoStatus=label(form,"Chưa chọn ảnh",14);
+        button(form,"Chọn tối đa 3 ảnh",false,()->pickPhotos(3,urls->{photos.clear();photos.addAll(urls);photoStatus.setText(photos.size()+" ảnh đã chọn");}));
+        TextView placeStatus=label(form,"Vị trí là tùy chọn",14);
+        button(form,"Chia sẻ vị trí gần đúng",false,()->locate(l->{place[0]=l;placeStatus.setText("Đã chọn vị trí gần đúng");},()->notice("Chưa lấy được vị trí.")));
+        Button clear=button(form,"Bỏ vị trí",false,()->{place[0]=null;placeStatus.setText("Vị trí là tùy chọn");});
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Đăng bài viết").setView(sc)
+            .setNegativeButton("Hủy",null).setPositiveButton("Đăng bài",null).create();
+        dialog.show();dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            if(val(title).isEmpty()||val(body).isEmpty()||val(city).isEmpty()){notice("Nhập tiêu đề, nội dung và tỉnh/thành.");return;}
+            JSONObject a=obj("kind",feedKinds[kind.getSelectedItemPosition()+1],"title",val(title),"body",val(body),"city",val(city),"photos",new JSONArray(photos));
+            if(place[0]!=null)try{a.put("lat",place[0].getLatitude());a.put("lng",place[0].getLongitude());}catch(JSONException ignored){}
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
+            request("feed_publish",a,r->{feedCity="";feedLocation=null;feedKind="";dialog.dismiss();feed();},
+                ()->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true));
+        });
+    }
+    private void feedComments(String id){
+        LinearLayout box=column();box.setPadding(dp(16),dp(8),dp(16),dp(12));
+        label(box,"Đang tải…",15);
+        request("feed_comments",obj("id",id),r->{
+            box.removeAllViews();JSONArray a=r.optJSONArray("items");
+            for(int i=0;a!=null&&i<a.length();i++){JSONObject c=a.optJSONObject(i);if(c!=null)label(box,c.optString("author")+": "+c.optString("body"),16);}
+            if(a==null||a.length()==0)label(box,"Chưa có bình luận.",15);
+            EditText input=field(box,"Viết bình luận…","",false);
+            ScrollView sc=new ScrollView(this);sc.addView(box);
+            AlertDialog d=new AlertDialog.Builder(this).setTitle("Bình luận").setView(sc).setNegativeButton("Đóng",null)
+                .setPositiveButton("Gửi",null).create();d.show();
+            d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+                if(val(input).isEmpty())return;d.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
+                request("feed_comment",obj("id",id,"body",val(input)),x->{d.dismiss();feed();feedComments(id);},
+                    ()->d.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true));
+            });
+        },null);
+    }
+    private void feedReport(String id){
+        LinearLayout box=column();box.setPadding(dp(16),0,dp(16),0);EditText reason=field(box,"Lý do báo cáo","",false);
+        new AlertDialog.Builder(this).setTitle("Báo cáo bài viết").setView(box).setNegativeButton("Hủy",null)
+            .setPositiveButton("Gửi",(d,n)->{if(!val(reason).isEmpty())request("feed_report",obj("id",id,"reason",val(reason)),r->notice("Đã gửi báo cáo."),null);}).show();
     }
     private void myHub(){
         boolean shop=role().equals("sup");screen("mine",shop?"Gian hàng":"Vị trí & hồ sơ");
@@ -591,7 +744,7 @@ public class MainActivity extends Activity {
     }
     private void back(){if(me==null)auth(false,null);else home();}
     @Override public void onBackPressed(){
-        if(page.equals("auth")||(tabPage(page)&&(page.equals("home")||page.equals("mine")&&(role().equals("tho")||role().equals("sup"))))){super.onBackPressed();return;}
+        if(page.equals("auth")||page.equals("feed")||(tabPage(page)&&(page.equals("home")||page.equals("mine")&&(role().equals("tho")||role().equals("sup"))))){super.onBackPressed();return;}
         if(page.startsWith("chat:")){chats();return;}
         if((page.startsWith("detail:")||page.startsWith("contact:"))&&detailReturn!=null){Runnable r=detailReturn;detailReturn=null;r.run();return;}
         if(page.equals("profile-edit")){myHub();return;}

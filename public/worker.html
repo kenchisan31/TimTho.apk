@@ -13,11 +13,11 @@
 .worker-task-tile[aria-pressed="true"]{border-color:#216fc2;background:#d7e9ff}
 .worker-task-tile[aria-pressed="true"] .sp-label::before{content:"✓ ";color:#1764b2}
 @media(max-width:480px){.worker-service-choices{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:8px}}
-</style></head><body>
+</style><link rel="stylesheet" href="feed.css"></head><body>
 <header><div class="in nav" id="nav"></div></header><main class="in" id="app"></main>
 <script src="config.js"></script>
 <script src="data.js"></script>
-<script src="shared.js"></script>
+<script src="shared.js"></script><script src="feed-ui.js"></script>
 <script src="shop-gallery.js"></script>
 <script src="service-catalog.js"></script><script src="service-picker.js"></script>
 <script>
@@ -130,9 +130,9 @@ $("#sb").onclick=()=>{const v=i=>$("#"+i).value.trim(),city=normCity(v("a3")),ra
 if(!v("a1"))return err("Vui lòng nhập họ tên.");if(!cityOk(city))return err("Hãy chọn tỉnh/thành phố trong danh sách gợi ý.");if(v("tel").replace(/\D/g,"").length<8||v("tel").replace(/\D/g,"").length>15)return err("Vui lòng nhập số điện thoại hợp lệ (8–15 chữ số).");if(!rate&&!neg)return err("Hãy nhập giá nhận việc, hoặc tick \"Thỏa thuận\" nếu giá tuỳ công việc.");const selectedTaskEntries=[...serviceTaskSet].map(x=>{const i=x.indexOf("|||");return i<0?null:{group:x.slice(0,i),task:x.slice(i+3)}}).filter(Boolean),serviceSkills=[...new Set(selectedTaskEntries.map(x=>x.group))],serviceTasks=[...new Set(selectedTaskEntries.map(x=>x.task))],serviceModes=["service_247"],primaryGroup=serviceSkills[0]||serviceGroup;if(!serviceTasks.length)return err("Hãy chọn ít nhất một công việc có thể nhận.");const d={name:v("a1"),cat:primaryGroup,city,rate,negot:neg,exp:+v("a5")||0,bio:v("a7"),skills:[],photo,gender:v("gd"),byear:v("by"),workType:"freelance",serviceModes,serviceSkills,serviceTasks,serviceLat,serviceLng,phone:v("tel"),cmail:v("mail"),pub:$("#pub").checked,listed:$("#lst").checked};
 SEC.forEach(s=>d[s.k]=D2[s.k].map(o=>Object.fromEntries(Object.entries(o).map(([a,b])=>[a,String(b||"").trim()]))).filter(o=>Object.values(o).some(Boolean)));
 if(me)Object.assign(me,d);else DB.workers.push({id:nid(),email:S.email,...d,gallery:[],reviews:[]});edit=false;save();vShop()}}
-function route(){if(!guard("tho"))return;const h=location.hash.slice(1)||"gianhang",isShop=/^shop-\d+$/.test(h),chatMatch=/^chat-(c[\da-f]+)$/i.exec(h);if(h==="chat"||chatMatch){CH.open=true;if(chatMatch)CH.cur=chatMatch[1];setChatActivity();$("#nav").innerHTML=navHtml("tho","chat",false);chatDraw();return}if(CH.open){CH.open=false;CH.cur=null;setChatActivity();chatDraw()}
-if(!["gianhang","cho","taikhoan"].includes(h)&&!isShop){location.hash="gianhang";return}
+function route(){if(!guard("tho"))return;const h=location.hash.slice(1)||"bangtin",isShop=/^shop-\d+$/.test(h),chatMatch=/^chat-(c[\da-f]+)$/i.exec(h);if(h==="chat"||chatMatch){CH.open=true;if(chatMatch)CH.cur=chatMatch[1];setChatActivity();$("#nav").innerHTML=navHtml("tho","chat",false);chatDraw();return}if(CH.open){CH.open=false;CH.cur=null;setChatActivity();chatDraw()}
+if(!["bangtin","gianhang","cho","taikhoan"].includes(h)&&!isShop){location.hash="bangtin";return}
 $("#nav").innerHTML=navHtml("tho",isShop?"cho":h);if(h!=="gianhang")edit=false;
-if(isShop)vMarketProfile(+h.slice(5));else({gianhang:vShop,cho:vMarket,taikhoan:vAccount})[h]();scrollTo(0,0)}
+if(h==="bangtin")renderFeed($("#app"));else if(isShop)vMarketProfile(+h.slice(5));else({gianhang:vShop,cho:vMarket,taikhoan:vAccount})[h]();scrollTo(0,0)}
 startPage();
 </script><script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));</script><script src="/notifications.js" defer></script></body></html>

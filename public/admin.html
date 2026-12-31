@@ -58,4 +58,4 @@ async function main(){
   <h3>Dự án theo tỉnh/thành</h3><div class="card"><table class="ft">${d.provinces.map(x=>`<tr><td>${esc(x.city)}<div class="bar" style="width:${Math.round(x.n*100/pmx)}%"></div></td><td><b>${x.n}</b></td></tr>`).join("")||'<tr><td class="mu">Chưa có dự án.</td></tr>'}</table></div>`;
 }
 main().then(loadAdminTools);
-</script><script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));</script><script src="/notifications.js" defer></script></body></html>
+</script><script src="/feed-admin.js" defer></script><script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));</script><script src="/notifications.js" defer></script></body></html>

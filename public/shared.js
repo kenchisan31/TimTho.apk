@@ -12,8 +12,8 @@ const gal=w=>`<div class="gal">${w.gallery.map((g,i)=>`<div class="ph" style="ba
 const revs=w=>w.reviews.map(r=>`<div class="rv"><b>${esc(r.n)}</b> <span class="st">${stars(r.s)}</span> <span class="mu">${r.d}</span>${r.v?' <span class="tag" title="Chủ dự án đã xác nhận thợ hoàn thành công việc">✔ Đã xác thực</span>':""}<div>${esc(r.t)}</div>${r.img?`<img src="${r.img}" alt="">`:""}</div>`).join("")||'<span class="mu">Chưa có đánh giá.</span>';
 const ini=n=>esc(n.trim().split(" ").pop()[0]||"?");
 const DEF={biz:"tho",tho:"gianhang",sup:"gianhang"},ALLOW={biz:["tho","cho","taikhoan"],tho:["gianhang","cho","taikhoan"],sup:["gianhang","tho","cho","taikhoan"]};
-const NAV={biz:[["tho","Tìm thợ"],["cho","Chợ"]],tho:[["gianhang","Vị trí & hồ sơ"],["cho","Chợ"]],sup:[["gianhang","Gian hàng"],["tho","Tìm thợ"],["cho","Chợ"]]};
-const BN={biz:[["tho","🔍","Tìm thợ"],["cho","🧱","Chợ"],["chat","💬","Tin nhắn"],["taikhoan","👤","Cá nhân"]],tho:[["gianhang","📍","Vị trí"],["cho","🧱","Chợ"],["chat","💬","Tin nhắn"],["taikhoan","👤","Cá nhân"]],sup:[["gianhang","🏪","Gian hàng"],["tho","🔍","Tìm thợ"],["cho","🧱","Chợ"],["chat","💬","Tin nhắn"],["taikhoan","👤","Cá nhân"]]};
+const NAV={biz:[["bangtin","Bảng tin"],["tho","Tìm thợ"],["cho","Chợ"]],tho:[["bangtin","Bảng tin"],["gianhang","Vị trí & hồ sơ"],["cho","Chợ"]],sup:[["bangtin","Bảng tin"],["gianhang","Gian hàng"],["tho","Tìm thợ"],["cho","Chợ"]]};
+const BN={biz:[["bangtin","📰","Bảng tin"],["tho","🔍","Tìm thợ"],["cho","🧱","Chợ"],["chat","💬","Tin nhắn"],["taikhoan","👤","Cá nhân"]],tho:[["bangtin","📰","Bảng tin"],["gianhang","📍","Vị trí"],["cho","🧱","Chợ"],["chat","💬","Tin nhắn"],["taikhoan","👤","Cá nhân"]],sup:[["bangtin","📰","Bảng tin"],["gianhang","🏪","Gian hàng"],["tho","🔍","Tìm thợ"],["cho","🧱","Chợ"],["chat","💬","Tin nhắn"],["taikhoan","👤","Cá nhân"]]};
 const myShop=()=>DB.workers.find(w=>w.email===S.email),wid=id=>DB.workers.find(w=>w.id===id);
 
 

@@ -1,0 +1,7 @@
+node_modules/
+.gradle/
+**/build/
+*.jks
+*.keystore
+.env*
+!.env.example

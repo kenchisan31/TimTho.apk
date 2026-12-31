@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>Tìm thợ – Dành cho khách hàng</title><link rel="stylesheet" href="style.css"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-180.png">
-<meta name="theme-color" content="#f1d987"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Tìm thợ"><link rel="stylesheet" href="service-picker.css"></head><body>
+<meta name="theme-color" content="#f1d987"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Tìm thợ"><link rel="stylesheet" href="service-picker.css"><link rel="stylesheet" href="feed.css"></head><body>
 <header><div class="in nav" id="nav"></div></header><main class="in" id="app"></main>
 <script src="config.js"></script>
 <script src="data.js"></script>
-<script src="shared.js"></script>
+<script src="shared.js"></script><script src="feed-ui.js"></script>
 <script src="shop-gallery.js"></script>
 <script src="service-catalog.js"></script>
 <script src="service-picker.js"></script>
@@ -82,9 +82,9 @@ function vShopProfile(id){const w=wid(id);if(!w||w.kind!=="shop"){location.hash=
 function vCho(){$("#app").innerHTML=`<h1>Chợ vật liệu xây dựng</h1><div class="mu">Tìm nhà phân phối sắt thép, xi măng, sơn, thiết bị vệ sinh, dây điện… gần dự án của bạn. Nhắn tin trực tiếp để hỏi giá theo tấn hoặc theo lô.</div><div class="flt"><input id="q" class="q" type="search" placeholder="Tìm tên cửa hàng, sản phẩm, khu vực… (VD: thép Hòa Phát)" value="${esc(cq)}"><select id="c">${shopCatOpts(1)}</select><div class="cb" id="cb-p"></div></div><div class="grid" id="lst">${chList()}</div>`;
 $("#c").value=cc;comboInit("cb-p",PROV.map(p=>p[0]),cp,"Tất cả tỉnh/thành",v=>{cp=v;vCho()},provAlias);
 $("#q").oninput=e=>{cq=e.target.value;$("#lst").innerHTML=chList()};$("#c").onchange=e=>{cc=e.target.value;vCho()}}
-function route(){const supplier=S?.role==="sup";if(supplier){if(!S)return;const h0=location.hash.slice(1);if(h0==="gianhang"){location.replace("/supplier.html#gianhang");return}}else if(!guard("biz"))return;const h=location.hash.slice(1)||"tho",isW=/^w-\d+$/.test(h),isShop=/^shop-\d+$/.test(h),chatMatch=/^chat-(c[\da-f]+)$/i.exec(h);if(h==="chat"||chatMatch){CH.open=true;if(chatMatch)CH.cur=chatMatch[1];setChatActivity();$("#nav").innerHTML=navHtml(supplier?"sup":"biz","chat",false);chatDraw();return}if(CH.open){CH.open=false;CH.cur=null;setChatActivity();chatDraw()}
-const allowed=supplier?["tho","tho-dich-vu","tho-dich-vu-nhom","tho-gan","cho","taikhoan"]:["tho","tho-dich-vu","tho-dich-vu-nhom","tho-gan","cho","taikhoan"];if(!allowed.includes(h)&&!isW&&!isShop){location.hash="tho";return}
+function route(){const supplier=S?.role==="sup";if(supplier){if(!S)return;const h0=location.hash.slice(1);if(h0==="gianhang"){location.replace("/supplier.html#gianhang");return}}else if(!guard("biz"))return;const h=location.hash.slice(1)||"bangtin",isW=/^w-\d+$/.test(h),isShop=/^shop-\d+$/.test(h),chatMatch=/^chat-(c[\da-f]+)$/i.exec(h);if(h==="chat"||chatMatch){CH.open=true;if(chatMatch)CH.cur=chatMatch[1];setChatActivity();$("#nav").innerHTML=navHtml(supplier?"sup":"biz","chat",false);chatDraw();return}if(CH.open){CH.open=false;CH.cur=null;setChatActivity();chatDraw()}
+const allowed=supplier?["bangtin","tho","tho-dich-vu","tho-dich-vu-nhom","tho-gan","cho","taikhoan"]:["bangtin","tho","tho-dich-vu","tho-dich-vu-nhom","tho-gan","cho","taikhoan"];if(!allowed.includes(h)&&!isW&&!isShop){location.hash="tho";return}
 $("#nav").innerHTML=navHtml(supplier?"sup":"biz",isShop?"cho":h,isW);if(h==="tho-gan"&&skipNearbyRouteOnce){skipNearbyRouteOnce=false;scrollTo(0,0);return}
-if(isW)vProfile(+h.slice(2));else if(isShop)vShopProfile(+h.slice(5));else({tho:vTho,"tho-dich-vu":vService,"tho-dich-vu-nhom":vService,"tho-gan":vNearby,cho:vCho,taikhoan:vAccount})[h]();scrollTo(0,0)}
+if(h==="bangtin")renderFeed($("#app"));else if(isW)vProfile(+h.slice(2));else if(isShop)vShopProfile(+h.slice(5));else({tho:vTho,"tho-dich-vu":vService,"tho-dich-vu-nhom":vService,"tho-gan":vNearby,cho:vCho,taikhoan:vAccount})[h]();scrollTo(0,0)}
 startPage();
 </script><script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));</script><script src="/notifications.js" defer></script></body></html>

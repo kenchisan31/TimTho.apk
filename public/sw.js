@@ -1,5 +1,5 @@
-const CACHE = "timtho-gallery-logo-20261230";
-const CORE = ["/", "/index.html", "/style.css", "/shared.js", "/data.js", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
+const CACHE = "timtho-feed-20261231";
+const CORE = ["/", "/index.html", "/style.css", "/shared.js", "/feed-ui.js", "/feed.css", "/data.js", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", e => {

@@ -7,6 +7,7 @@
     "node": ">=20"
   },
   "scripts": {
+    "test:feed": "node tests/feed.mjs",
     "db:setup": "node scripts/db.mjs db/schema.sql",
     "db:seed": "node scripts/db.mjs db/seed.sql",
     "db:migrate:facebook": "node scripts/db.mjs db/migrate_facebook_login.sql",
@@ -18,5 +19,8 @@
   "dependencies": {
     "@neondatabase/serverless": "^1.0.0",
     "web-push": "^3.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.4"
   }
 }
