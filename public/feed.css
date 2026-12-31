@@ -34,6 +34,6 @@
 .feed-form-status{color:#8a4800}
 body.hasbn #bn{left:0;right:0;bottom:0;width:auto;border-radius:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;justify-content:flex-start;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
 body.hasbn #bn::-webkit-scrollbar{display:none}
-body.hasbn #bn a{flex:1 0 65px;min-width:65px}
+body.hasbn #bn a{flex:1 1 0;min-width:0}
 @media(min-width:701px){body.hasbn #bn{justify-content:center}body.hasbn #bn a{flex:0 1 110px}}
 [hidden]{display:none!important}

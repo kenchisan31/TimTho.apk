@@ -107,15 +107,14 @@ public class MainActivity extends Activity {
         scroll=new ScrollView(this);scroll.setFillViewport(false);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         content=column();content.setPadding(dp(16),dp(12),dp(16),dp(24));scroll.addView(content);
         if(me!=null&&!key.startsWith("chat:")){
-            String selected=tabPage(key)?key:key.equals("profile-edit")?"mine":key.startsWith("jobs:")||key.equals("job-form")?"account":"home";
+            String selected=role().equals("sup")&&(key.equals("mine")||key.equals("profile-edit"))?"account":tabPage(key)?key:key.equals("profile-edit")?"mine":key.startsWith("jobs:")||key.equals("job-form")?"account":"home";
             addTabs(selected);
         }
     }
     private void addTabs(String key){
-        HorizontalScrollView outer=new HorizontalScrollView(this);outer.setHorizontalScrollBarEnabled(false);outer.setFillViewport(true);
         LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setBackgroundColor(Color.WHITE);
         List<String[]> tabs=new ArrayList<>();tabs.add(new String[]{"feed","📰","Bảng tin"});
-        if(role().equals("tho")||role().equals("sup"))tabs.add(new String[]{"mine",role().equals("tho")?"📍":"🏪",role().equals("tho")?"Vị trí":"Gian hàng"});
+        if(role().equals("tho"))tabs.add(new String[]{"mine","📍","Vị trí"});
         if(!role().equals("tho"))tabs.add(new String[]{"home","🔎","Tìm thợ"});
         tabs.add(new String[]{"market","🧱","Chợ"});tabs.add(new String[]{"chats","💬","Tin nhắn"});tabs.add(new String[]{"account","👤","Cá nhân"});
         for(String[] tab:tabs){
@@ -124,10 +123,9 @@ public class MainActivity extends Activity {
             TextView caption=textView(tab[2],12,key.equals(tab[0])?gold:muted,key.equals(tab[0]));caption.setGravity(Gravity.CENTER);item.addView(caption);
             item.setSelected(key.equals(tab[0]));item.setOnClickListener(v->{switch(tab[0]){
                 case "feed":feed();break;case "mine":myHub();break;case "home":serviceHome();break;case "market":market();break;case "chats":chats();break;default:account();}});
-            bar.addView(item,new LinearLayout.LayoutParams(dp(70),dp(54)));
-            if(key.equals(tab[0]))outer.post(()->outer.scrollTo(Math.max(0,item.getLeft()-(outer.getWidth()-item.getWidth())/2),0));
+            bar.addView(item,new LinearLayout.LayoutParams(0,dp(54),1));
         }
-        outer.addView(bar);root.addView(outer,-1,-2);
+        root.addView(bar,-1,-2);
     }
     private TextView label(LinearLayout parent,String value,int size){
         TextView v=new TextView(this);v.setText(value);v.setTextSize(size);v.setTextColor(size<16?muted:ink);
@@ -705,7 +703,8 @@ public class MainActivity extends Activity {
         LinearLayout info=accountSection("Thông tin tài khoản");
         accountRow(info,"●","Tên hiển thị",name,null,false);
         accountRow(info,"◇","Vai trò",roleName,null,false);
-        if(!role().equals("biz"))accountRow(info,"▤",role().equals("sup")?"Gian hàng":"Hồ sơ và vị trí","Cập nhật thông tin",this::editProfile,false);
+        if(role().equals("sup"))accountRow(info,"▤","Quản lý gian hàng","Tạo hoặc sửa thông tin cửa hàng",this::myHub,false);
+        else if(role().equals("tho"))accountRow(info,"▤","Hồ sơ và vị trí","Cập nhật thông tin",this::editProfile,false);
         LinearLayout activity=accountSection("Hoạt động");
         if(!role().equals("tho"))accountRow(activity,"⌕","Tìm thợ gần bạn","Chọn dịch vụ cần tìm",this::services,false);
         accountRow(activity,"▢","Chợ","Xem gian hàng",this::market,false);
@@ -744,7 +743,8 @@ public class MainActivity extends Activity {
     }
     private void back(){if(me==null)auth(false,null);else home();}
     @Override public void onBackPressed(){
-        if(page.equals("auth")||page.equals("feed")||(tabPage(page)&&(page.equals("home")||page.equals("mine")&&(role().equals("tho")||role().equals("sup"))))){super.onBackPressed();return;}
+        if(page.equals("auth")||page.equals("feed")||(tabPage(page)&&(page.equals("home")||page.equals("mine")&&role().equals("tho")))){super.onBackPressed();return;}
+        if(page.equals("mine")&&role().equals("sup")){account();return;}
         if(page.startsWith("chat:")){chats();return;}
         if((page.startsWith("detail:")||page.startsWith("contact:"))&&detailReturn!=null){Runnable r=detailReturn;detailReturn=null;r.run();return;}
         if(page.equals("profile-edit")){myHub();return;}
