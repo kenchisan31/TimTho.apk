@@ -377,22 +377,65 @@ public class MainActivity extends Activity {
         });
     }
     private void feedComments(String id){
-        LinearLayout box=column();box.setPadding(dp(16),dp(8),dp(16),dp(12));
-        label(box,"Đang tải…",15);
-        request("feed_comments",obj("id",id),r->{
-            box.removeAllViews();JSONArray a=r.optJSONArray("items");
-            for(int i=0;a!=null&&i<a.length();i++){JSONObject c=a.optJSONObject(i);if(c!=null)label(box,c.optString("author")+": "+c.optString("body"),16);}
-            if(a==null||a.length()==0)label(box,"Chưa có bình luận.",15);
-            EditText input=field(box,"Viết bình luận…","",false);
-            ScrollView sc=new ScrollView(this);sc.addView(box);
-            AlertDialog d=new AlertDialog.Builder(this).setTitle("Bình luận").setView(sc).setNegativeButton("Đóng",null)
-                .setPositiveButton("Gửi",null).create();d.show();
-            d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
-                if(val(input).isEmpty())return;d.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
-                request("feed_comment",obj("id",id,"body",val(input)),x->{d.dismiss();feed();feedComments(id);},
-                    ()->d.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true));
-            });
-        },null);
+        LinearLayout body=column();body.setPadding(dp(14),dp(6),dp(14),dp(10));
+        ScrollView scroll=new ScrollView(this);LinearLayout list=column();scroll.addView(list);
+        body.addView(scroll,new LinearLayout.LayoutParams(-1,dp(270)));
+        TextView target=label(body,"",14);target.setVisibility(View.GONE);
+        EditText input=field(body,"Viết bình luận…","",false);input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(1000)});
+        LinearLayout actions=horizontal();body.addView(actions,-1,-2);
+        class ThreadView {
+            final List<JSONObject> items=new ArrayList<>();
+            JSONObject parent=null, next=null;boolean changed=false;
+            Button send;
+            void reply(JSONObject c){
+                parent=c;target.setVisibility(c==null?View.GONE:View.VISIBLE);
+                target.setText(c==null?"":"Đang trả lời "+c.optString("author")+" · Hủy");
+                input.setHint(c==null?"Viết bình luận…":"Trả lời "+c.optString("author")+"…");
+                if(c!=null)input.requestFocus();
+            }
+            void draw(){
+                list.removeAllViews();Map<String,JSONObject> byId=new HashMap<>();
+                for(JSONObject c:items)byId.put(c.optString("id"),c);
+                if(items.isEmpty())label(list,"Chưa có bình luận. Hãy là người đầu tiên.",15);
+                for(JSONObject c:items){
+                    int depth=0;String p=c.optString("parentId","");if(p.equals("null"))p="";
+                    while(!p.isEmpty()&&byId.containsKey(p)&&depth<2){depth++;p=byId.get(p).optString("parentId","");}
+                    LinearLayout row=horizontal();row.setPadding(dp(depth*12),dp(8),0,dp(4));list.addView(row,-1,-2);
+                    JSONObject person=obj("name",c.optString("author"),"photo",c.optString("photo",""));avatar(row,person,34);
+                    LinearLayout col=column();col.setPadding(dp(8),0,0,0);row.addView(col,new LinearLayout.LayoutParams(0,-2,1));
+                    LinearLayout bubble=column();bubble.setPadding(dp(10),dp(7),dp(10),dp(7));bubble.setBackground(shape(0xfff4f1e9,14,0));col.addView(bubble,-1,-2);
+                    heading(bubble,c.optString("author"),15);
+                    if(depth>0)label(bubble,"Trả lời "+c.optString("parentName",""),13);
+                    label(bubble,c.optString("body"),16);
+                    TextView answer=label(col,"Trả lời",14);answer.setTextColor(gold);answer.setPadding(dp(8),dp(4),0,dp(4));
+                    answer.setOnClickListener(v->reply(c));
+                }
+                if(next!=null){
+                    Button more=button(list,"Xem thêm bình luận",false,()->load(next));more.setAllCaps(false);
+                }
+            }
+            void load(JSONObject cursor){
+                request("feed_comments",cursor==null?obj("id",id):obj("id",id,"cursor",cursor),r->{
+                    JSONArray a=r.optJSONArray("items");for(int i=0;a!=null&&i<a.length();i++){
+                        JSONObject c=a.optJSONObject(i);if(c!=null&&items.stream().noneMatch(x->x.optString("id").equals(c.optString("id"))))items.add(c);
+                    }
+                    next=r.optJSONObject("next");draw();
+                },()->{if(items.isEmpty()){list.removeAllViews();button(list,"Thử tải lại",false,()->load(cursor));}});
+            }
+            void submit(){
+                String text=val(input);if(text.isEmpty())return;send.setEnabled(false);
+                JSONObject args=parent==null?obj("id",id,"body",text):obj("id",id,"body",text,"parentId",parent.optString("id"));
+                request("feed_comment",args,r->{
+                    JSONObject c=r.optJSONObject("item");if(c!=null)items.add(c);
+                    changed=true;input.setText("");reply(null);send.setEnabled(true);draw();scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+                },()->send.setEnabled(true));
+            }
+        }
+        ThreadView thread=new ThreadView();target.setOnClickListener(v->thread.reply(null));
+        compactAction(actions,"Gửi",true,thread::submit);
+        thread.send=(Button)actions.getChildAt(0);
+        AlertDialog d=new AlertDialog.Builder(this).setTitle("Bình luận").setView(body).setNegativeButton("Đóng",null).create();
+        d.setOnDismissListener(x->{if(thread.changed&&page.equals("feed"))feed();});d.show();thread.load(null);
     }
     private void feedReport(String id){
         LinearLayout box=column();box.setPadding(dp(16),0,dp(16),0);EditText reason=field(box,"Lý do báo cáo","",false);
@@ -1367,6 +1410,8 @@ public class MainActivity extends Activity {
     private void openNotification(JSONObject item){
         JSONObject details=item.optJSONObject("data");String conv=details==null?"":details.optString("conversationId");
         network.execute(()->{try{api.call("notification_read",obj("id",item.optLong("id")));}catch(Exception ignored){}});
+        String post=details==null?"":details.optString("postId","");
+        if(post.matches("[a-f0-9-]{36}")){feed();feedComments(post);return;}
         if(conv.matches("c[0-9a-fA-F]+")){chat(conv);return;}
         long worker=details==null?0:details.optLong("workerId");
         JSONArray workers=data.optJSONArray("workers");

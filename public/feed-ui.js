@@ -58,11 +58,35 @@
   }
   async function comments(article,id) {
     const box=article.querySelector(".feed-comments");box.hidden=false;box.textContent="Đang tải…";
+    let all=[],next=null,parent=null;
     try {
-      const r=await api("feed_comments",{id});box.innerHTML=`<div>${r.items.map(c=>`<p><b>${safe(c.author)}</b> ${safe(c.body)}</p>`).join("")||"Chưa có bình luận."}</div><form><input required maxlength="1000" placeholder="Viết bình luận…"><button>Gửi</button></form>`;
-      box.querySelector("form").onsubmit=async e=>{e.preventDefault();const input=e.target.querySelector("input");if(!input.value.trim())return;
-        try{await api("feed_comment",{id,body:input.value});await comments(article,id);const b=article.querySelector('[data-act="comments"]');b.textContent="Bình luận ("+(Number(b.textContent.match(/\d+/)?.[0]||0)+1)+")";}catch(err){status(article.closest(".feed-page"),err.message);}};
-    } catch(e){box.textContent=e.message;}
+      const r=await api("feed_comments",{id});all=r.items;next=r.next;
+      box.innerHTML='<div class="feed-thread"></div><button type="button" class="feed-more-comments" hidden>Xem thêm bình luận</button><form class="feed-comment-form"><div class="feed-reply-target" hidden></div><div class="feed-comment-input"><input required maxlength="1000" placeholder="Viết bình luận…" aria-label="Viết bình luận"><button type="submit">Gửi</button></div></form><p class="feed-comment-error" role="status"></p>';
+      const thread=box.querySelector(".feed-thread"),form=box.querySelector("form"),input=form.querySelector("input"),target=form.querySelector(".feed-reply-target"),more=box.querySelector(".feed-more-comments"),error=box.querySelector(".feed-comment-error");
+      function reply(c){parent=c;target.hidden=!c;target.replaceChildren();input.placeholder=c?"Trả lời "+c.author+"…":"Viết bình luận…";
+        if(c){const text=document.createElement("span");text.textContent="Đang trả lời "+c.author;const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Hủy";cancel.onclick=()=>reply(null);target.append(text,cancel);input.focus();}}
+      function draw(){
+        const byId=new Map(all.map(c=>[c.id,c]));
+        const depth=c=>{let n=0,p=c.parentId;while(p&&byId.has(p)&&n<2){n++;p=byId.get(p).parentId;}return n};
+        const children=new Map(),ordered=[];
+        for(const c of all){const key=c.parentId&&byId.has(c.parentId)?c.parentId:null;if(!children.has(key))children.set(key,[]);children.get(key).push(c);}
+        const stack=[...(children.get(null)||[])].reverse();
+        while(stack.length){const c=stack.pop();ordered.push(c);stack.push(...[...(children.get(c.id)||[])].reverse());}
+        thread.innerHTML=ordered.map(c=>{
+          const photo=/^\/api\/img\?id=[a-f0-9]{24}$/.test(c.photo||"")?`<img src="${safe(c.photo)}" alt="">`:safe(c.author.slice(0,1).toUpperCase());
+          return `<div class="feed-comment" style="--depth:${depth(c)}"><span class="feed-comment-avatar">${photo}</span><div class="feed-comment-main"><div class="feed-comment-bubble"><b>${safe(c.author)}</b>${c.parentId?`<small>Trả lời ${safe(c.parentName||"bình luận")}</small>`:""}<p>${safe(c.body)}</p></div><div class="feed-comment-meta"><time>${safe(time(c.createdAt))}</time><button type="button" data-reply="${safe(c.id)}">Trả lời</button></div></div></div>`;
+        }).join("")||'<p class="feed-no-comments">Chưa có bình luận. Hãy là người đầu tiên.</p>';
+        thread.querySelectorAll("[data-reply]").forEach(b=>b.onclick=()=>reply(byId.get(b.dataset.reply)));
+        more.hidden=!next;
+      }
+      more.onclick=async()=>{if(!next)return;more.disabled=true;try{const x=await api("feed_comments",{id,cursor:next});const known=new Set(all.map(c=>c.id));all.push(...x.items.filter(c=>!known.has(c.id)));next=x.next;draw();}catch(e){error.textContent=e.message}finally{more.disabled=false}};
+      form.onsubmit=async e=>{e.preventDefault();const body=input.value.trim();if(!body)return;const send=form.querySelector('[type="submit"]');send.disabled=true;error.textContent="";
+        try{const sent=await api("feed_comment",{id,body,...(parent?{parentId:parent.id}:{})});input.value="";reply(null);
+          const b=article.querySelector('[data-act="comments"]');b.textContent="Bình luận ("+(Number(b.textContent.match(/\d+/)?.[0]||0)+1)+")";
+          if(sent.item){all.push(sent.item);draw();}input.focus();
+        }catch(err){error.textContent=err.message}finally{send.disabled=false}};
+      draw();
+    }catch(e){box.textContent=e.message;}
   }
   window.renderFeed = function(host) {
     host.innerHTML=`<section class="feed-page"><div class="feed-top"><div><h1>Bảng tin việc làm</h1><p class="feed-location">Bài mới nhất</p></div><button class="btn g" data-act="compose">＋ Đăng bài</button></div>
@@ -86,7 +110,17 @@
         if(act==="report"){const reason=await TimDialog.prompt("Lý do báo cáo bài viết","", "Nhập lý do báo cáo…");if(reason?.trim()){await api("feed_report",{id,reason});status(root,"Đã gửi báo cáo.");}}
       } catch(err){status(root,err.message||"Có lỗi xảy ra.");}
     };
-    load(root);
+    load(root).then(async()=>{
+      const post=new URLSearchParams(location.search).get("post");
+      if(!post||!/^[-a-f0-9]{36}$/.test(post)||!root.isConnected||root.dataset.opened)return;
+      root.dataset.opened="1";
+      try{
+        let article=[...root.querySelectorAll(".feed-card")].find(x=>x.dataset.id===post);
+        if(!article){const r=await api("feed_list",{postId:post});if(!r.items.length){status(root,"Bài viết không còn hiển thị.");return;}
+          const list=root.querySelector(".feed-list");items.push(r.items[0]);list.insertAdjacentHTML("afterbegin",card(r.items[0]));article=list.firstElementChild;}
+        article.scrollIntoView({block:"start"});await comments(article,post);
+      }catch(e){status(root,e.message)}
+    });
     const timer=setInterval(async()=>{
       if(!root.isConnected){clearInterval(timer);return;}
       if(document.hidden||root.dataset.head===undefined)return;

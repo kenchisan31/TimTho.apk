@@ -37,3 +37,19 @@ body.hasbn #bn::-webkit-scrollbar{display:none}
 body.hasbn #bn a{flex:1 1 0;min-width:0}
 @media(min-width:701px){body.hasbn #bn{justify-content:center}body.hasbn #bn a{flex:0 1 110px}}
 [hidden]{display:none!important}
+.feed-thread{display:grid;gap:10px;margin:4px 0 12px}
+.feed-comment{display:flex;align-items:flex-start;gap:8px;margin-left:calc(var(--depth,0) * 15px);min-width:0}
+.feed-comment-avatar{width:34px;height:34px;flex:none;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#f4e3ad;color:#795500;font-weight:700}
+.feed-comment-avatar img{width:100%;height:100%;object-fit:cover}
+.feed-comment-main{min-width:0;flex:1}
+.feed-comment-bubble{display:inline-block;max-width:100%;padding:8px 12px;border-radius:15px;background:#f4f1e9;color:#29271f;overflow-wrap:anywhere}
+.feed-comment-bubble b,.feed-comment-bubble small{display:block}
+.feed-comment-bubble small,.feed-comment-meta,.feed-reply-target,.feed-no-comments{color:#696458;font-size:13px}
+.feed-comment-bubble p{margin:3px 0 0;white-space:pre-wrap}
+.feed-comment-meta{display:flex;align-items:center;gap:8px;margin:3px 0 0 8px}
+.feed-comment-meta button,.feed-reply-target button{border:0;background:transparent;padding:3px 5px;font-size:13px;font-weight:600}
+.feed-comment-form{display:block!important}
+.feed-comment-input,.feed-reply-target{display:flex;align-items:center;gap:8px}
+.feed-reply-target{justify-content:space-between;margin-bottom:6px}
+.feed-comment-error:empty{display:none}
+.feed-comment-error{color:#9c3025;font-size:14px}
