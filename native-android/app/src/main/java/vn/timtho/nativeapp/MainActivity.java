@@ -336,27 +336,71 @@ public class MainActivity extends Activity {
         JSONArray photos=p.optJSONArray("photos");List<String> urls=new ArrayList<>();
         for(int i=0;photos!=null&&i<photos.length();i++)urls.add(photos.optString(i));
         if(!urls.isEmpty()){
-            LinearLayout strip=horizontal();c.addView(strip,-1,dp(105));
-            for(int i=0;i<urls.size();i++){
-                final int index=i;ImageView image=new ImageView(this);image.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(0,-1,1);ip.setMargins(0,0,dp(5),0);strip.addView(image,ip);
-                loadAccountAvatar(image,urls.get(i));image.setOnClickListener(v->showGallery(p.optString("title"),urls,index));
+            LinearLayout strip=null;
+            for(int i=0;i<Math.min(4,urls.size());i++){
+                if(i%2==0){strip=horizontal();c.addView(strip,-1,dp(120));}
+                final int index=i;FrameLayout frame=new FrameLayout(this);
+                LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(0,-1,1);ip.setMargins(dp(2),dp(2),dp(2),dp(2));strip.addView(frame,ip);
+                ImageView image=new ImageView(this);image.setScaleType(ImageView.ScaleType.CENTER_CROP);frame.addView(image,new FrameLayout.LayoutParams(-1,-1));
+                loadAccountAvatar(image,urls.get(i));frame.setOnClickListener(v->showGallery(p.optString("title"),urls,index));
+                if(i==3&&urls.size()>4){TextView more=textView("+"+(urls.size()-3),25,Color.WHITE,true);more.setGravity(Gravity.CENTER);more.setBackgroundColor(0x88000000);frame.addView(more,new FrameLayout.LayoutParams(-1,-1));}
+                if(i==0&&urls.size()==1)ip.weight=2;
             }
         }
-        String id=p.optString("id");LinearLayout actions=horizontal();c.addView(actions,-1,-2);
-        compactAction(actions,(p.optBoolean("liked")?"♥ ":"♡ ")+p.optInt("likes"),false,()->{
-            Button like=(Button)actions.getChildAt(0);boolean liked=!p.optBoolean("liked");like.setEnabled(false);
-            request("feed_like",obj("id",id,"liked",liked),r->{
-                int count=Math.max(0,p.optInt("likes")+(liked?1:-1));p.put("liked",liked);p.put("likes",count);
-                like.setText((liked?"♥ ":"♡ ")+count);like.setEnabled(true);
-            },()->like.setEnabled(true));
+        String id=p.optString("id");TextView stats=label(c,feedReactionSummary(p)+" · "+p.optInt("comments")+" bình luận",14);
+        stats.setOnClickListener(v->feedComments(id));
+        LinearLayout actions=horizontal();c.addView(actions,-1,-2);
+        compactAction(actions,feedReactionLabel(feedMineReaction(p)),false,()->{
+            Button like=(Button)actions.getChildAt(0);String mine=feedMineReaction(p);
+            feedPostReaction(p,mine.isEmpty()?"like":null,like,stats);
         });
+        Button like=(Button)actions.getChildAt(0);
+        like.setOnLongClickListener(v->{feedReactionPicker(v,feedMineReaction(p),k->feedPostReaction(p,k,like,stats));return true;});
+        compactAction(actions,"⌄",false,()->feedReactionPicker(like,feedMineReaction(p),k->feedPostReaction(p,k,like,stats)));
         compactAction(actions,"Bình luận "+p.optInt("comments"),false,()->feedComments(id));
         compactAction(actions,p.optBoolean("mine")?"Xóa":"Báo cáo",false,()->{
             if(p.optBoolean("mine"))new AlertDialog.Builder(this).setMessage("Xóa bài viết này?")
                 .setNegativeButton("Hủy",null).setPositiveButton("Xóa",(d,n)->request("feed_delete",obj("id",id),r->feed(),null)).show();
             else feedReport(id);
         });
+    }
+    private final String[] reactionKeys={"like","love","care","haha","wow","sad","angry"};
+    private final String[] reactionIcons={"👍","❤️","🥰","😂","😮","😢","😡"};
+    private final String[] reactionNames={"Thích","Yêu thích","Quan tâm","Haha","Ngạc nhiên","Buồn","Phẫn nộ"};
+    private int reactionIndex(String key){for(int i=0;i<reactionKeys.length;i++)if(reactionKeys[i].equals(key))return i;return 0;}
+    private String feedMineReaction(JSONObject p){return p.isNull("myReaction")?"":p.optString("myReaction","");}
+    private String feedReactionLabel(String key){int i=reactionIndex(key);return reactionIcons[i]+" "+reactionNames[i];}
+    private String feedReactionSummary(JSONObject p){
+        JSONArray a=p.optJSONArray("reactions");StringBuilder s=new StringBuilder();int count=0;
+        for(int i=0;a!=null&&i<a.length();i++){JSONObject x=a.optJSONObject(i);if(x!=null){s.append(reactionIcons[reactionIndex(x.optString("kind"))]);count+=x.optInt("count");}}
+        return count==0?"Chưa có cảm xúc":s+" "+count;
+    }
+    private void feedSetReaction(JSONObject p,String kind){
+        Map<String,Integer> counts=new LinkedHashMap<>();JSONArray a=p.optJSONArray("reactions");
+        for(int i=0;a!=null&&i<a.length();i++){JSONObject x=a.optJSONObject(i);if(x!=null)counts.put(x.optString("kind"),x.optInt("count"));}
+        String old=feedMineReaction(p);if(!old.isEmpty())counts.put(old,Math.max(0,counts.getOrDefault(old,0)-1));
+        if(kind!=null)counts.put(kind,counts.getOrDefault(kind,0)+1);
+        JSONArray next=new JSONArray();int total=0;
+        for(Map.Entry<String,Integer> entry:counts.entrySet())if(entry.getValue()>0){next.put(obj("kind",entry.getKey(),"count",entry.getValue()));total+=entry.getValue();}
+        try{p.put("reactions",next);p.put("myReaction",kind==null?JSONObject.NULL:kind);p.put("likes",total);}catch(JSONException ignored){}
+    }
+    private void feedReactionPicker(View anchor,String selected,java.util.function.Consumer<String> choose){
+        LinearLayout row=horizontal();row.setPadding(dp(3),dp(3),dp(3),dp(3));row.setBackground(shape(Color.WHITE,24,0xffe5d9bd));
+        int width=Math.min(getResources().getDisplayMetrics().widthPixels-dp(16),dp(310));
+        PopupWindow popup=new PopupWindow(row,width,dp(48),true);popup.setBackgroundDrawable(shape(Color.WHITE,24,0xffe5d9bd));popup.setElevation(dp(6));popup.setOutsideTouchable(true);
+        for(int i=0;i<reactionKeys.length;i++){
+            String key=reactionKeys[i];TextView icon=textView(reactionIcons[i],22,gold,false);icon.setGravity(Gravity.CENTER);icon.setContentDescription(reactionNames[i]);
+            if(key.equals(selected))icon.setBackground(shape(0xffffefc6,20,0));
+            row.addView(icon,new LinearLayout.LayoutParams(0,-1,1));
+            icon.setOnClickListener(v->{popup.dismiss();choose.accept(key.equals(selected)?null:key);});
+        }
+        popup.showAsDropDown(anchor,0,-anchor.getHeight()-dp(52));
+    }
+    private void feedPostReaction(JSONObject p,String kind,Button button,TextView stats){
+        button.setEnabled(false);JSONObject args=obj("id",p.optString("id"),"liked",kind!=null);
+        if(kind!=null)try{args.put("reaction",kind);}catch(JSONException ignored){}
+        request("feed_like",args,r->{feedSetReaction(p,kind);button.setText(feedReactionLabel(feedMineReaction(p)));
+            stats.setText(feedReactionSummary(p)+" · "+p.optInt("comments")+" bình luận");button.setEnabled(true);},()->button.setEnabled(true));
     }
     private void feedCompose(){
         LinearLayout form=column();form.setPadding(dp(16),dp(8),dp(16),dp(12));
@@ -365,7 +409,7 @@ public class MainActivity extends Activity {
         EditText title=field(form,"Tiêu đề","",false),body=multiField(form,"Nội dung công việc","");
         EditText city=cityField(form,feedCity);List<String> photos=new ArrayList<>();
         TextView photoStatus=label(form,"Chưa chọn ảnh",14);
-        button(form,"Chọn tối đa 3 ảnh",false,()->pickPhotos(3,urls->{photos.clear();photos.addAll(urls);photoStatus.setText(photos.size()+" ảnh đã chọn");}));
+        button(form,"Chọn tối đa 6 ảnh",false,()->pickPhotos(6,urls->{photos.clear();photos.addAll(urls);photoStatus.setText(photos.size()+" ảnh đã chọn");}));
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Đăng bài viết").setView(sc)
             .setNegativeButton("Hủy",null).setPositiveButton("Đăng bài",null).create();
         dialog.show();dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
@@ -377,42 +421,77 @@ public class MainActivity extends Activity {
         });
     }
     private void feedComments(String id){
-        LinearLayout body=column();body.setPadding(dp(14),dp(6),dp(14),dp(10));
+        Dialog dialog=new Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout body=column();body.setPadding(dp(14),dp(8),dp(14),dp(12));body.setBackground(shape(0xfffffdf8,20,0xffe5d9bd));
+        View handle=new View(this);handle.setBackground(shape(0xffc7c0b2,4,0));
+        LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(dp(38),dp(4));hp.gravity=Gravity.CENTER_HORIZONTAL;body.addView(handle,hp);
+        LinearLayout head=horizontal();body.addView(head,-1,-2);
+        TextView title=heading(head,"Bình luận",21);title.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+        TextView close=textView("×",26,gold,true);close.setGravity(Gravity.CENTER);head.addView(close,dp(42),dp(42));close.setOnClickListener(v->dialog.dismiss());
         ScrollView scroll=new ScrollView(this);LinearLayout list=column();scroll.addView(list);
-        body.addView(scroll,new LinearLayout.LayoutParams(-1,dp(270)));
+        body.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout icons=horizontal();body.addView(icons,-1,dp(43));
         TextView target=label(body,"",14);target.setVisibility(View.GONE);
-        EditText input=field(body,"Viết bình luận…","",false);input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(1000)});
-        LinearLayout actions=horizontal();body.addView(actions,-1,-2);
+        LinearLayout composer=horizontal();body.addView(composer,-1,-2);
+        EditText input=new EditText(this);input.setSingleLine(true);input.setHint("Viết bình luận…");input.setTextSize(16);
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(1000)});
+        input.setPadding(dp(12),0,dp(12),0);input.setBackground(shape(0xfff4f1e9,22,0));
+        composer.addView(input,new LinearLayout.LayoutParams(0,dp(46),1));
+        Button send=new Button(this);send.setText("Gửi");send.setAllCaps(false);send.setTextColor(gold);composer.addView(send,dp(62),dp(46));
+        for(String symbol:reactionIcons){TextView icon=textView(symbol,21,gold,false);icon.setGravity(Gravity.CENTER);icons.addView(icon,new LinearLayout.LayoutParams(0,-1,1));
+            icon.setOnClickListener(v->{int start=Math.max(0,input.getSelectionStart()),end=Math.max(start,input.getSelectionEnd());
+                if(input.length()+symbol.length()<=1000)input.getText().replace(start,end,symbol);input.requestFocus();});}
         class ThreadView {
-            final List<JSONObject> items=new ArrayList<>();
-            JSONObject parent=null, next=null;boolean changed=false;
-            Button send;
+            final List<JSONObject> items=new ArrayList<>();final Set<String> expanded=new HashSet<>();
+            JSONObject parent=null,next=null;boolean changed=false;
             void reply(JSONObject c){
                 parent=c;target.setVisibility(c==null?View.GONE:View.VISIBLE);
                 target.setText(c==null?"":"Đang trả lời "+c.optString("author")+" · Hủy");
                 input.setHint(c==null?"Viết bình luận…":"Trả lời "+c.optString("author")+"…");
-                if(c!=null)input.requestFocus();
+                if(c!=null){input.requestFocus();input.post(()->((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(input,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT));}
+            }
+            String rootId(JSONObject c,Map<String,JSONObject> map){
+                Set<String> seen=new HashSet<>();String p=c.isNull("parentId")?"":c.optString("parentId");
+                while(!p.isEmpty()&&map.containsKey(p)&&seen.add(p)){c=map.get(p);p=c.isNull("parentId")?"":c.optString("parentId");}
+                return c.optString("id");
+            }
+            void react(JSONObject c,String kind,TextView control){
+                control.setEnabled(false);JSONObject args=obj("id",id,"commentId",c.optString("id"),"reaction",kind==null?JSONObject.NULL:kind);
+                request("feed_comment_react",args,r->{feedSetReaction(c,kind);control.setText(feedReactionSummary(c));control.setEnabled(true);},()->control.setEnabled(true));
+            }
+            void row(JSONObject c,int depth){
+                LinearLayout line=horizontal();line.setPadding(dp(Math.min(depth,2)*14),dp(7),0,dp(4));list.addView(line,-1,-2);
+                avatar(line,obj("name",c.optString("author"),"photo",c.optString("photo","")),36);
+                LinearLayout col=column();col.setPadding(dp(8),0,0,0);line.addView(col,new LinearLayout.LayoutParams(0,-2,1));
+                LinearLayout bubble=column();bubble.setPadding(dp(10),dp(7),dp(10),dp(7));bubble.setBackground(shape(0xfff4f1e9,15,0));col.addView(bubble,-1,-2);
+                heading(bubble,c.optString("author"),15);
+                if(!c.isNull("parentId"))label(bubble,"Trả lời "+c.optString("parentName",""),13);
+                label(bubble,c.optString("body"),16);
+                LinearLayout actions=horizontal();col.addView(actions,-1,-2);
+                TextView answer=textView("Trả lời",14,gold,true);answer.setPadding(dp(8),dp(5),dp(8),dp(5));actions.addView(answer);answer.setOnClickListener(v->reply(c));
+                TextView reaction=textView(feedReactionSummary(c),14,gold,false);reaction.setPadding(dp(5),dp(5),dp(5),dp(5));actions.addView(reaction);
+                reaction.setContentDescription("Chọn cảm xúc bình luận");
+                reaction.setOnClickListener(v->feedReactionPicker(v,feedMineReaction(c),k->react(c,k,reaction)));
+                reaction.setOnLongClickListener(v->{feedReactionPicker(v,feedMineReaction(c),k->react(c,k,reaction));return true;});
             }
             void draw(){
-                list.removeAllViews();Map<String,JSONObject> byId=new HashMap<>();
-                for(JSONObject c:items)byId.put(c.optString("id"),c);
+                list.removeAllViews();Map<String,JSONObject> map=new LinkedHashMap<>();
+                for(JSONObject c:items)map.put(c.optString("id"),c);
+                Map<String,List<JSONObject>> groups=new LinkedHashMap<>();
+                for(JSONObject c:items){String root=rootId(c,map);if(!root.equals(c.optString("id")))groups.computeIfAbsent(root,k->new ArrayList<>()).add(c);}
                 if(items.isEmpty())label(list,"Chưa có bình luận. Hãy là người đầu tiên.",15);
                 for(JSONObject c:items){
-                    int depth=0;String p=c.optString("parentId","");if(p.equals("null"))p="";
-                    while(!p.isEmpty()&&byId.containsKey(p)&&depth<2){depth++;p=byId.get(p).optString("parentId","");}
-                    LinearLayout row=horizontal();row.setPadding(dp(depth*12),dp(8),0,dp(4));list.addView(row,-1,-2);
-                    JSONObject person=obj("name",c.optString("author"),"photo",c.optString("photo",""));avatar(row,person,34);
-                    LinearLayout col=column();col.setPadding(dp(8),0,0,0);row.addView(col,new LinearLayout.LayoutParams(0,-2,1));
-                    LinearLayout bubble=column();bubble.setPadding(dp(10),dp(7),dp(10),dp(7));bubble.setBackground(shape(0xfff4f1e9,14,0));col.addView(bubble,-1,-2);
-                    heading(bubble,c.optString("author"),15);
-                    if(depth>0)label(bubble,"Trả lời "+c.optString("parentName",""),13);
-                    label(bubble,c.optString("body"),16);
-                    TextView answer=label(col,"Trả lời",14);answer.setTextColor(gold);answer.setPadding(dp(8),dp(4),0,dp(4));
-                    answer.setOnClickListener(v->reply(c));
+                    String key=c.optString("id");if(!rootId(c,map).equals(key))continue;
+                    row(c,0);List<JSONObject> replies=groups.get(key);
+                    if(replies!=null&&!replies.isEmpty()){
+                        boolean open=expanded.contains(key);
+                        TextView toggle=label(list,open?"⌃ Ẩn câu trả lời":"⌄ Xem "+replies.size()+" câu trả lời",14);
+                        toggle.setTextColor(gold);toggle.setPadding(dp(44),dp(4),0,dp(5));
+                        toggle.setOnClickListener(v->{if(open)expanded.remove(key);else expanded.add(key);draw();});
+                        if(open)for(JSONObject child:replies)row(child,1);
+                    }
                 }
-                if(next!=null){
-                    Button more=button(list,"Xem thêm bình luận",false,()->load(next));more.setAllCaps(false);
-                }
+                if(next!=null){Button more=button(list,"Xem thêm bình luận",false,()->load(next));more.setAllCaps(false);}
             }
             void load(JSONObject cursor){
                 request("feed_comments",cursor==null?obj("id",id):obj("id",id,"cursor",cursor),r->{
@@ -427,15 +506,18 @@ public class MainActivity extends Activity {
                 JSONObject args=parent==null?obj("id",id,"body",text):obj("id",id,"body",text,"parentId",parent.optString("id"));
                 request("feed_comment",args,r->{
                     JSONObject c=r.optJSONObject("item");if(c!=null)items.add(c);
+                    if(parent!=null){Map<String,JSONObject> map=new HashMap<>();for(JSONObject x:items)map.put(x.optString("id"),x);expanded.add(rootId(parent,map));}
                     changed=true;input.setText("");reply(null);send.setEnabled(true);draw();scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
                 },()->send.setEnabled(true));
             }
         }
-        ThreadView thread=new ThreadView();target.setOnClickListener(v->thread.reply(null));
-        compactAction(actions,"Gửi",true,thread::submit);
-        thread.send=(Button)actions.getChildAt(0);
-        AlertDialog d=new AlertDialog.Builder(this).setTitle("Bình luận").setView(body).setNegativeButton("Đóng",null).create();
-        d.setOnDismissListener(x->{if(thread.changed&&page.equals("feed"))feed();});d.show();thread.load(null);
+        ThreadView thread=new ThreadView();target.setOnClickListener(v->thread.reply(null));send.setOnClickListener(v->thread.submit());
+        dialog.setContentView(body);Window win=dialog.getWindow();
+        if(win!=null){win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));win.setGravity(Gravity.BOTTOM);
+            win.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);}
+        dialog.setOnDismissListener(x->{if(thread.changed&&page.equals("feed"))feed();});
+        dialog.show();if(win!=null)win.setLayout(-1,Math.round(getResources().getDisplayMetrics().heightPixels*.82f));
+        thread.load(null);
     }
     private void feedReport(String id){
         LinearLayout box=column();box.setPadding(dp(16),0,dp(16),0);EditText reason=field(box,"Lý do báo cáo","",false);
