@@ -41,6 +41,13 @@ public class MainActivity extends Activity {
     private CallbackManager facebookCallbacks;
     private String facebookRole="login";
     private final int gold=0xffa77700, ink=0xff29271f, muted=0xff686359, bg=0xfffaf7ef;
+    private boolean resumed=false,noticePolling=false;
+    private AlertDialog centerNotice;
+    private JSONObject pendingNotice;
+    private final Runnable noticeTick=new Runnable(){public void run(){
+        if(!resumed||isFinishing()||isDestroyed())return;
+        pollNotices();main.postDelayed(this,15000);
+    }};
     interface Success { void accept(JSONObject value) throws Exception; }
     interface LocationAction { void accept(Location location); }
     private LocationAction locationAction;
@@ -70,7 +77,10 @@ public class MainActivity extends Activity {
         request("load",obj(),r->{data=r;me=r.optJSONObject("me"); if(me==null)auth(false,null);else home();},
                 ()->auth(false,null));
     }
-    @Override protected void onDestroy(){main.removeCallbacksAndMessages(null);network.shutdownNow();images.shutdownNow();super.onDestroy();}
+    @Override protected void onResume(){super.onResume();resumed=true;main.removeCallbacks(noticeTick);main.post(noticeTick);}
+    @Override protected void onPause(){resumed=false;main.removeCallbacks(noticeTick);super.onPause();}
+    @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus)main.post(this::showPendingNotice);}
+    @Override protected void onDestroy(){main.removeCallbacksAndMessages(null);if(centerNotice!=null)centerNotice.dismiss();network.shutdownNow();images.shutdownNow();super.onDestroy();}
     private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private GradientDrawable shape(int color,int radius,int stroke){
         GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));
@@ -149,7 +159,26 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(48));p.topMargin=dp(8);parent.addView(e,p);return e;
     }
     private String val(EditText e){return e.getText().toString().trim();}
-    private void notice(String text){if(!isFinishing())new AlertDialog.Builder(this).setMessage(text).setPositiveButton("OK",null).show();}
+    private LinearLayout noticeBody(String message){
+        LinearLayout body=column();body.setGravity(Gravity.CENTER_HORIZONTAL);body.setPadding(dp(20),dp(8),dp(20),dp(12));
+        ImageView icon=new ImageView(this);icon.setImageResource(R.drawable.notification_bell);icon.setColorFilter(gold);
+        icon.setPadding(dp(9),dp(9),dp(9),dp(9));icon.setBackground(shape(0xffffefc1,24,0));body.addView(icon,dp(48),dp(48));
+        TextView copy=textView(message,16,muted,false);copy.setGravity(Gravity.CENTER);copy.setPadding(0,dp(14),0,0);body.addView(copy,-1,-2);
+        return body;
+    }
+    private AlertDialog centerDialog(String title,View body,String positive,Runnable action,String negative){
+        if(isFinishing()||isDestroyed())return null;
+        AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle(title).setView(body);
+        b.setPositiveButton(positive,(d,n)->{if(action!=null)action.run();});
+        if(negative!=null)b.setNegativeButton(negative,null);
+        AlertDialog d=b.create();centerNotice=d;
+        d.setOnDismissListener(x->{if(centerNotice==d)centerNotice=null;main.postDelayed(this::showPendingNotice,300);});
+        d.show();
+        int width=Math.min(getResources().getDisplayMetrics().widthPixels-dp(32),dp(440));
+        if(d.getWindow()!=null)d.getWindow().setLayout(width,-2);
+        return d;
+    }
+    private void notice(String text){if(!isFinishing())centerDialog("Thông báo",noticeBody(text==null?"Có lỗi xảy ra.":text),"Đóng",null,null);}
     private void request(String op,JSONObject args,Success success,Runnable failure){
         String origin=page;
         network.execute(()->{
@@ -222,6 +251,7 @@ public class MainActivity extends Activity {
     }
     private void home(){
         if(me==null){roleChooser();return;}
+        main.removeCallbacks(noticeTick);if(resumed)main.post(noticeTick);
         feed();
     }
     private String feedCity="",feedKind="";
@@ -1306,13 +1336,61 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Đánh giá để hoàn thành").setItems(stars,(d,n)->
             request("hire_end",obj("msg",message,"result","done","stars",n+1),z->refreshChat(id),null))
             .setNegativeButton("Đóng",null).show();
-    }    private void notifications(){
-        screen("notifications","Thông báo");topBack();
-        request("notifications_list",obj(),r->{JSONArray a=r.optJSONArray("items");if(a==null)return;
-            for(int i=0;i<a.length();i++){JSONObject x=a.optJSONObject(i);if(x==null)continue;LinearLayout c=card();
-                label(c,x.optString("title"),18);label(c,x.optString("body"),15);
-                if(x.optLong("read_at")==0)button(c,"Đánh dấu đã đọc",false,()->request("notification_read",obj("id",x.optLong("id")),z->notifications(),null));
-            }},null);
+    }
+    private void pollNotices(){
+        if(me==null||noticePolling||!resumed)return;
+        String uid=me.optString("id");if(uid.isEmpty())return;
+        android.content.SharedPreferences prefs=getSharedPreferences("notice-cursors",MODE_PRIVATE);
+        String key="cursor_"+uid;long after=prefs.getLong(key,-1);noticePolling=true;
+        network.execute(()->{try{
+            JSONObject r=api.call("notifications_poll",after<0?obj():obj("after",after));
+            main.post(()->{
+                noticePolling=false;if(!resumed||me==null||!uid.equals(me.optString("id")))return;
+                prefs.edit().putLong(key,r.optLong("lastId")).apply();
+                JSONArray items=r.optJSONArray("items");
+                for(int i=0;items!=null&&i<items.length();i++){
+                    JSONObject x=items.optJSONObject(i),details=x==null?null:x.optJSONObject("data");
+                    if(x==null)continue;
+                    if(x.optString("type").equals("new_message")&&details!=null&&page.equals("chat:"+details.optString("conversationId")))continue;
+                    pendingNotice=x;break;
+                }
+                showPendingNotice();
+            });
+        }catch(Exception ignored){main.post(()->noticePolling=false);}});
+    }
+    private void showPendingNotice(){
+        if(pendingNotice==null||!resumed||!hasWindowFocus()||isFinishing()||(centerNotice!=null&&centerNotice.isShowing()))return;
+        JSONObject item=pendingNotice;pendingNotice=null;
+        centerDialog(item.optString("title","Thông báo mới"),noticeBody(item.optString("body")),
+            "Xem chi tiết",()->openNotification(item),"Đóng");
+    }
+    private void openNotification(JSONObject item){
+        JSONObject details=item.optJSONObject("data");String conv=details==null?"":details.optString("conversationId");
+        network.execute(()->{try{api.call("notification_read",obj("id",item.optLong("id")));}catch(Exception ignored){}});
+        if(conv.matches("c[0-9a-fA-F]+")){chat(conv);return;}
+        long worker=details==null?0:details.optLong("workerId");
+        JSONArray workers=data.optJSONArray("workers");
+        for(int i=0;worker>0&&workers!=null&&i<workers.length();i++){
+            JSONObject w=workers.optJSONObject(i);if(w!=null&&w.optLong("id")==worker){detailProfile(w);return;}
+        }
+        if(details!=null&&details.optLong("jobId")>0){jobs(role().equals("biz"));return;}
+        notifications();
+    }
+    private void notifications(){
+        request("notifications_list",obj(),r->{
+            JSONArray a=r.optJSONArray("items");ScrollView sc=new ScrollView(this);LinearLayout list=column();
+            list.setPadding(dp(14),dp(4),dp(14),dp(8));sc.addView(list);
+            if(a==null||a.length()==0)label(list,"Chưa có thông báo.",16);
+            for(int i=0;a!=null&&i<a.length();i++){
+                JSONObject x=a.optJSONObject(i);if(x==null)continue;
+                LinearLayout row=column();row.setPadding(dp(12),dp(10),dp(12),dp(10));
+                row.setBackground(shape(x.optLong("read_at")==0?0xfffff1c9:Color.WHITE,12,0xffe9dfc8));
+                LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(8);list.addView(row,p);
+                heading(row,x.optString("title"),17);label(row,x.optString("body"),15);
+                row.setOnClickListener(v->{if(centerNotice!=null)centerNotice.dismiss();openNotification(x);});
+            }
+            centerDialog("Thông báo",sc,"Đọc hết",()->request("notification_read_all",obj(),z->notifications(),null),"Đóng");
+        },null);
     }
     private Runnable locationFailure;
     private void locate(LocationAction action,Runnable failure){
