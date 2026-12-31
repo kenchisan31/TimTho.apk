@@ -6,7 +6,7 @@
 <script src="config.js"></script>
 <script src="data.js"></script>
 <script src="shared.js"></script><script src="feed-ui.js"></script>
-<script src="shop-gallery.js"></script>
+<script src="shop-gallery.js"></script><script src="market-location.js"></script>
 <script src="service-catalog.js"></script>
 <script src="service-picker.js"></script>
 <script>
@@ -36,12 +36,12 @@ function vNearby(){
 async function findNearbyService(group,manualCity=""){
  const host=$("#nearby-results");if(!host)return;
  const heading=$(".nearby-location-prompt h2"),copy=$(".nearby-location-prompt p");
- if(manualCity){host.innerHTML='<p class="mu">Đang tìm thợ tại '+esc(manualCity)+'…</p>';try{const r=await api("service_nearby",{group,task:nearbyTask,city:manualCity});if(!$("#nearby-results"))return;$(".nearby-location-prompt")?.remove();showNearbyWorkers(host,r.items||[],nearbyTask||group,manualCity)}catch(e){if(host.isConnected)host.innerHTML='<div class="nearby-fallback"><b>Không tìm được thợ tại '+esc(manualCity)+'.</b><p class="mu">'+esc(viErr(e))+'</p><button class="btn g" onclick="showLocationHelp(document.getElementById(\'nearby-results\'),\''+esc(group)+'\',\'Bạn có thể đổi tỉnh/thành rồi thử lại.\',true)">Đổi khu vực</button></div>'}return}
+ if(manualCity){saveMarketArea({city:manualCity});host.innerHTML='<p class="mu">Đang tìm thợ tại '+esc(manualCity)+'…</p>';try{const r=await api("service_nearby",{group,task:nearbyTask,city:manualCity});if(!$("#nearby-results"))return;$(".nearby-location-prompt")?.remove();showNearbyWorkers(host,r.items||[],nearbyTask||group,manualCity)}catch(e){if(host.isConnected)host.innerHTML='<div class="nearby-fallback"><b>Không tìm được thợ tại '+esc(manualCity)+'.</b><p class="mu">'+esc(viErr(e))+'</p><button class="btn g" onclick="showLocationHelp(document.getElementById(\'nearby-results\'),\''+esc(group)+'\',\'Bạn có thể đổi tỉnh/thành rồi thử lại.\',true)">Đổi khu vực</button></div>'}return}
  if(!navigator.geolocation){showLocationHelp(host,group,"Thiết bị hoặc trình duyệt này không hỗ trợ định vị.");return}
  host.innerHTML="";if(heading)heading.textContent="Đang lấy vị trí của bạn…";if(copy)copy.textContent="Hãy cho phép trình duyệt truy cập vị trí để tìm thợ trong bán kính 50 km.";
  navigator.geolocation.getCurrentPosition(async p=>{
   try{
-   if(heading)heading.textContent="Đang tìm thợ gần bạn…";
+   saveMarketArea({lat:p.coords.latitude,lng:p.coords.longitude});if(heading)heading.textContent="Đang tìm thợ gần bạn…";
    const r=await api("service_nearby",{group,task:nearbyTask,lat:p.coords.latitude,lng:p.coords.longitude});
    if(!$("#nearby-results"))return;
    const pr=$(".nearby-location-prompt");if(pr)pr.remove();
@@ -75,13 +75,13 @@ function choose(j,w){DB.jobs.find(x=>x.id===j).chosen=w;save();vMyJobs()}
 let cq="",cc="",cp="";
 const shopsAll=()=>DB.workers.filter(w=>w.kind==="shop");
 const myCities=()=>new Set(DB.jobs.filter(j=>j.by===S.email).map(j=>normCity(j.city)));
-const chFlt=()=>{const near=myCities();return shopsAll().filter(w=>(!cc||w.cat===cc)&&(!cp||normCity(w.city)===cp)&&(!cq||kwMatch([w.name,w.cat,normCity(w.city),w.addr||"",(w.skills||[]).join(" "),w.bio||""].join(" "),cq))).sort((a,b)=>near.has(normCity(b.city))-near.has(normCity(a.city))||b.id-a.id)};
-const chCard=w=>shopCard(w,{near:!cp&&myCities().has(normCity(w.city)),act:`<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="openChat(${w.id})">💬 Nhắn tin hỏi giá</button>${w.phone?`<a class="btn g" href="${esc(telHref(w.phone))}" style="text-decoration:none">📞 Gọi</a>`:""}</div>`});
+const chFlt=()=>{const near=myCities();return rankedShops(shopsAll().filter(w=>(!cc||w.cat===cc)&&(!cp||normCity(w.city)===cp)&&(!cq||kwMatch([w.name,w.cat,normCity(w.city),w.addr||"",(w.skills||[]).join(" "),w.bio||""].join(" "),cq))).sort((a,b)=>near.has(normCity(b.city))-near.has(normCity(a.city))||b.id-a.id))};
+const chCard=w=>shopCard(w,{...marketShopOptions(w),near:!marketRanking?.hasLocation&&!cp&&myCities().has(normCity(w.city)),act:`<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="openChat(${w.id})">💬 Nhắn tin hỏi giá</button>${w.phone?`<a class="btn g" href="${esc(telHref(w.phone))}" style="text-decoration:none">📞 Gọi</a>`:""}</div>`});
 const chList=()=>chFlt().map(chCard).join("")||'<p class="mu">Chưa có nhà phân phối nào phù hợp. Hãy thử đổi bộ lọc hoặc từ khoá.</p>';
 function vShopProfile(id){const w=wid(id);if(!w||w.kind!=="shop"){location.hash="cho";return}const act=`<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="openChat(${w.id})">💬 Nhắn tin hỏi giá</button>${w.phone?`<a class="btn g" href="${esc(telHref(w.phone))}" style="text-decoration:none">📞 Gọi</a>`:""}</div>`;$("#app").innerHTML=`<p style="margin:8px 0"><a href="#cho">← Quay lại chợ vật liệu</a></p><h1>Thông tin nhà phân phối</h1>${shopCard(w,{act})}`}
-function vCho(){$("#app").innerHTML=`<h1>Chợ vật liệu xây dựng</h1><div class="mu">Tìm nhà phân phối sắt thép, xi măng, sơn, thiết bị vệ sinh, dây điện… gần dự án của bạn. Nhắn tin trực tiếp để hỏi giá theo tấn hoặc theo lô.</div><div class="flt"><input id="q" class="q" type="search" placeholder="Tìm tên cửa hàng, sản phẩm, khu vực… (VD: thép Hòa Phát)" value="${esc(cq)}"><select id="c">${shopCatOpts(1)}</select><div class="cb" id="cb-p"></div></div><div class="grid" id="lst">${chList()}</div>`;
+function vCho(){$("#app").innerHTML=`<h1>Chợ vật liệu xây dựng</h1><div class="mu">Tìm nhà phân phối sắt thép, xi măng, sơn, thiết bị vệ sinh, dây điện… gần dự án của bạn. Nhắn tin trực tiếp để hỏi giá theo tấn hoặc theo lô.</div><div class="flt"><input id="q" class="q" type="search" placeholder="Tìm tên cửa hàng, sản phẩm, khu vực… (VD: thép Hòa Phát)" value="${esc(cq)}"><select id="c">${shopCatOpts(1)}</select><div class="cb" id="cb-p"></div></div>${marketLocationBar()}<div class="grid" id="lst">${chList()}</div>`;
 $("#c").value=cc;comboInit("cb-p",PROV.map(p=>p[0]),cp,"Tất cả tỉnh/thành",v=>{cp=v;vCho()},provAlias);
-$("#q").oninput=e=>{cq=e.target.value;$("#lst").innerHTML=chList()};$("#c").onchange=e=>{cc=e.target.value;vCho()}}
+$("#q").oninput=e=>{cq=e.target.value;$("#lst").innerHTML=chList()};$("#c").onchange=e=>{cc=e.target.value;vCho()};const draw=()=>{const el=$("#lst");if(el)el.innerHTML=chList();bindMarketLocation(draw)};bindMarketLocation(draw);loadMarketRanking(draw)}
 function route(){const supplier=S?.role==="sup";if(supplier){if(!S)return;const h0=location.hash.slice(1);if(h0==="gianhang"){location.replace("/supplier.html#gianhang");return}}else if(!guard("biz"))return;const h=location.hash.slice(1)||"bangtin",isW=/^w-\d+$/.test(h),isShop=/^shop-\d+$/.test(h),chatMatch=/^chat-(c[\da-f]+)$/i.exec(h);if(h==="chat"||chatMatch){CH.open=true;if(chatMatch)CH.cur=chatMatch[1];setChatActivity();$("#nav").innerHTML=navHtml(supplier?"sup":"biz","chat",false);chatDraw();return}if(CH.open){CH.open=false;CH.cur=null;setChatActivity();chatDraw()}
 const allowed=supplier?["bangtin","tho","tho-dich-vu","tho-dich-vu-nhom","tho-gan","cho","taikhoan"]:["bangtin","tho","tho-dich-vu","tho-dich-vu-nhom","tho-gan","cho","taikhoan"];if(!allowed.includes(h)&&!isW&&!isShop){location.hash="tho";return}
 $("#nav").innerHTML=navHtml(supplier?"sup":"biz",isShop?"cho":h,isW);if(h==="tho-gan"&&skipNearbyRouteOnce){skipNearbyRouteOnce=false;scrollTo(0,0);return}

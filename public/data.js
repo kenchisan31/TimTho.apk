@@ -41,7 +41,7 @@ async function upWorker(w) { w.photo = await up(w.photo); for (const a of w.albu
 
 /* ---------- ghi thay đổi lên server ---------- */
 const workerPayload = w => ({
-  w: { id: w.id, name: w.name, cat: w.cat, city: w.city || "", rate: w.rate || "", negot: !!w.negot, exp: +w.exp || 0, bio: w.bio || "", skills: w.skills || [], gender: w.gender || "", byear: String(w.byear || ""), addr: w.addr || "", photo: w.photo || "", albums: w.albums || [], cv: { workType: w.workType || "", serviceModes: w.serviceModes || [], serviceSkills: w.serviceSkills || [], serviceTasks: w.serviceTasks || [], serviceLat: w.serviceLat ?? null, serviceLng: w.serviceLng ?? null, work: w.work || [], edu: w.edu || [], cert: w.cert || [], award: w.award || [] }, pub: !!w.pub, listed: !!w.listed },
+  w: { id: w.id, name: w.name, cat: w.cat, city: w.city || "", rate: w.rate || "", negot: !!w.negot, exp: +w.exp || 0, bio: w.bio || "", skills: w.skills || [], gender: w.gender || "", byear: String(w.byear || ""), addr: w.addr || "", photo: w.photo || "", albums: w.albums || [], cv: { workType: w.workType || "", serviceModes: w.serviceModes || [], serviceSkills: w.serviceSkills || [], serviceTasks: w.serviceTasks || [], serviceLat: w.serviceLat ?? null, serviceLng: w.serviceLng ?? null, ...(w.kind === "shop" ? { shopLat: w.shopLat ?? null, shopLng: w.shopLng ?? null } : {}), work: w.work || [], edu: w.edu || [], cert: w.cert || [], award: w.award || [] }, pub: !!w.pub, listed: !!w.listed },
   c: { phone: w.phone || "", cmail: w.cmail || "", ref: w.ref || [] },
   s: { busy: !!w.busy, active: w.active || [] }
 });

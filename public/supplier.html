@@ -6,23 +6,25 @@
 <script src="config.js"></script>
 <script src="data.js"></script>
 <script src="shared.js"></script><script src="feed-ui.js"></script>
-<script src="shop-gallery.js"></script>
+<script src="shop-gallery.js"></script><script src="market-location.js"></script>
 <script>
 let edit=false;
 function vShop(){const me=myShop();if(!me||edit)return vForm(me);
 $("#app").innerHTML=`<h1 style="max-width:680px;margin:8px auto">Gian hàng của tôi</h1><div style="max-width:680px;margin:0 auto"><div class="card" style="margin-bottom:12px">🛒 Gian hàng của bạn đang hiện ở mục <b>Chợ</b> của các chủ dự án. Tin nhắn của khách sẽ ở mục <b>💬 Tin nhắn</b>; bật thông báo để nhận tin ngay khi có khách hỏi hàng.</div>${shopCard(me,{act:'<div style="margin-top:12px"><button class="btn g" id="ed">Sửa gian hàng</button></div>'})}</div>`;
 $("#ed").onclick=()=>{edit=true;vShop()}}
-function vForm(me){const m=me||{name:S.name,cat:SHOPCATS[0],city:"",addr:"",phone:"",skills:[],bio:"",photo:""};let photo=m.photo||"",ph=shopPhotos(m).slice(0,6);
+function vForm(me){const m=me||{name:S.name,cat:SHOPCATS[0],city:"",addr:"",phone:"",skills:[],bio:"",photo:""};let photo=m.photo||"",ph=shopPhotos(m).slice(0,6),shopLat=m.shopLat??null,shopLng=m.shopLng??null;
 const logo=()=>photo?`<img src="${esc(photo)}" alt="">`:ini(m.name);
 const phDraw=()=>{$("#spv").innerHTML=ph.map((s,i)=>`<div class="ph"><img src="${esc(s)}" alt=""><button class="btn g" style="position:absolute;top:4px;right:4px;min-height:0;padding:2px 8px" onclick="shDel(${i})">✕</button></div>`).join("")};
 window.shDel=i=>{ph.splice(i,1);phDraw()};
 $("#app").innerHTML=`<h1>${me?"Sửa gian hàng":"Mở gian hàng của bạn"}</h1><div class="cv"><div class="cvh"><label class="avu" title="Đổi logo / ảnh đại diện"><span id="pvw" style="display:contents">${logo()}</span><input type="file" accept="image/*" id="lg" hidden></label><div style="flex:1;display:grid;gap:8px"><div style="font-size:13px">Logo hoặc ảnh đại diện cửa hàng</div><input id="a1" placeholder="Tên doanh nghiệp / cửa hàng" value="${esc(m.name)}"><select id="a2">${shopCatOpts()}</select></div></div>
 <div class="cvb"><div class="cvs"><h3>Thông tin liên hệ</h3><div class="gr">${fh("Tỉnh/thành phố",cityInp("a3",m.city))}${fh("Số điện thoại",`<input id="tel" type="tel" value="${esc(m.phone||"")}">`)}${fld("Địa chỉ cụ thể (số nhà, đường, phường/xã…)",`<input id="a4" value="${esc(m.addr||"")}" style="grid-column:1/-1">`)}</div></div>
-<div class="cvs"><h3>Sản phẩm chính</h3>${fld("Các mặt hàng bạn bán, cách nhau dấu phẩy",`<input id="a5" placeholder="VD: Thép Hòa Phát, Xi măng Hà Tiên, Gạch ốp lát" value="${esc((m.skills||[]).join(", "))}">`)}</div>
+<div class="cvs"><h3>Vị trí cửa hàng</h3><button type="button" class="btn g" id="shop-pin">📍 Đặt vị trí tại cửa hàng</button><div class="mu" id="shop-pin-status"></div></div><div class="cvs"><h3>Sản phẩm chính</h3>${fld("Các mặt hàng bạn bán, cách nhau dấu phẩy",`<input id="a5" placeholder="VD: Thép Hòa Phát, Xi măng Hà Tiên, Gạch ốp lát" value="${esc((m.skills||[]).join(", "))}">`)}</div>
 <div class="cvs"><h3>Giới thiệu gian hàng</h3><textarea id="a6" style="min-height:100px" placeholder="Giới thiệu ngắn: loại hàng, bán theo tấn hay theo lô, chính sách giao hàng, thời gian làm việc…">${esc(m.bio||"")}</textarea></div>
 <div class="cvs"><h3>Hình ảnh gian hàng / sản phẩm</h3><input type="file" id="sp" accept="image/*" multiple><div class="mu" style="font-size:13px;margin-top:4px">Tối đa 6 ảnh.</div><div class="gal" id="spv" style="margin-top:8px"></div></div>
 <div class="sv"><button class="btn" id="sb">${me?"Lưu thông tin":"Mở gian hàng"}</button>${me?'<button class="btn g" id="cc">Huỷ</button>':""}<span class="err" id="er"></span></div></div></div>`;
 $("#a2").value=m.cat;cityPickerInit("a3");phDraw();
+const pinStatus=$("#shop-pin-status");pinStatus.textContent=shopLat!==null?"Đã lưu vị trí cửa hàng.":"Đặt vị trí khi bạn đang ở cửa hàng để khách tìm được gần hơn.";
+$("#shop-pin").onclick=()=>{if(!navigator.geolocation){pinStatus.textContent="Thiết bị không hỗ trợ định vị.";return}pinStatus.textContent="Đang lấy vị trí…";navigator.geolocation.getCurrentPosition(p=>{shopLat=p.coords.latitude;shopLng=p.coords.longitude;pinStatus.textContent="Đã lấy vị trí. Lưu thông tin để cập nhật."},()=>{pinStatus.textContent="Chưa lấy được vị trí. Kiểm tra quyền vị trí rồi thử lại."},{enableHighAccuracy:true,timeout:15000})};
 $("#lg").onchange=e=>rd(e.target.files[0],d=>shrinkMax(d,480,s=>{photo=s;$("#pvw").innerHTML=logo()}));
 $("#sp").onchange=e=>{const fs=[...e.target.files].slice(0,Math.max(0,6-ph.length));if(e.target.files.length>fs.length)alert("Tối đa 6 ảnh.");fs.forEach(f=>rd(f,d=>shrinkMax(d,1280,s=>{if(ph.length<6){ph.push(s);phDraw()}})));e.target.value=""};
 const cc=$("#cc");if(cc)cc.onclick=()=>{edit=false;vShop()};
@@ -32,7 +34,7 @@ if(!name)return err("Vui lòng nhập tên doanh nghiệp.");
 if(!cityOk(city))return err("Hãy chọn tỉnh/thành phố trong danh sách gợi ý.");
 if(!addr)return err("Vui lòng nhập địa chỉ cụ thể.");
 if(phone.replace(/\D/g,"").length<8)return err("Vui lòng nhập số điện thoại hợp lệ.");
-const o={id:me?me.id:nid(),email:S.email,name,cat:v("a2"),city,addr,rate:"",negot:false,exp:0,bio:v("a6"),skills:v("a5").split(",").map(s=>s.trim()).filter(Boolean).slice(0,30),gender:"",byear:"",photo,albums:[{id:1,title:"Hình ảnh gian hàng",photos:ph.map(src=>({src}))}],gallery:[],work:[],edu:[],cert:[],award:[],pub:true,phone,cmail:"",ref:[],busy:false,active:[],reviews:me?me.reviews:[],kind:"shop"};
+const o={id:me?me.id:nid(),email:S.email,name,shopLat,shopLng,cat:v("a2"),city,addr,rate:"",negot:false,exp:0,bio:v("a6"),skills:v("a5").split(",").map(s=>s.trim()).filter(Boolean).slice(0,30),gender:"",byear:"",photo,albums:[{id:1,title:"Hình ảnh gian hàng",photos:ph.map(src=>({src}))}],gallery:[],work:[],edu:[],cert:[],award:[],pub:true,phone,cmail:"",ref:[],busy:false,active:[],reviews:me?me.reviews:[],kind:"shop"};
 if(me)Object.assign(me,o);else DB.workers.push(o);save();edit=false;vShop();scrollTo(0,0)}}
 /* ---------- TÌM VIỆC: xem dự án đang triển khai để chào vật liệu ---------- */
 let sq="",sp="";

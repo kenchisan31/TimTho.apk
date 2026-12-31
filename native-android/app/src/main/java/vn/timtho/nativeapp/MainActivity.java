@@ -760,7 +760,21 @@ public class MainActivity extends Activity {
     }
     private JSONArray nearbyItems=new JSONArray();
     private String nearbyCity="";
+    private void saveMarketLocation(double lat,double lng,String city){
+        network.execute(()->{try{
+            api.call("market_location_save",city.isEmpty()?obj("lat",lat,"lng",lng):obj("city",city));
+            if(city.isEmpty())images.execute(()->{try{
+                double a=Math.round(lat*100.0)/100.0,b=Math.round(lng*100.0)/100.0;
+                List<Address> matches=new Geocoder(this,new Locale("vi","VN")).getFromLocation(a,b,1);
+                String area=matches==null||matches.isEmpty()?"":matches.get(0).getAdminArea();
+                if(area!=null&&!area.isEmpty())network.execute(()->{try{
+                    api.call("market_location_save",obj("lat",a,"lng",b,"city",area,"enrich",true));
+                }catch(Exception ignored){}});
+            }catch(Exception ignored){}});
+        }catch(Exception ignored){}});
+    }
     private void nearby(double lat,double lng,String city){
+        saveMarketLocation(lat,lng,city);
         JSONObject a=city.isEmpty()?obj("group",group,"task",task,"lat",lat,"lng",lng):obj("group",group,"task",task,"city",city);
         request("service_nearby",a,r->{
             nearbyItems=r.optJSONArray("items")==null?new JSONArray():r.optJSONArray("items");
@@ -1032,11 +1046,21 @@ public class MainActivity extends Activity {
         String[] cats={"Tất cả loại vật liệu","Sắt thép","Xi măng, gạch, cát đá","Sơn và chống thấm","Thiết bị vệ sinh","Điện, dây cáp","Ống nước, phụ kiện","Gỗ, nội thất","Kính, nhôm","Phụ kiện nhôm kính, bản lề","Vật tư quảng cáo","Vật liệu khác"};
         Spinner cat=new Spinner(this);cat.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,cats));content.addView(cat);
         EditText city=cityField(content,"");city.setHint("Tất cả tỉnh/thành");
+        TextView locationStatus=label(content,"Ưu tiên cửa hàng theo vị trí đã lưu khi tìm thợ.",15);
+        button(content,"Cập nhật vị trí tìm cửa hàng",false,()->locate(l->{
+            saveMarketLocation(l.getLatitude(),l.getLongitude(),"");market();
+        },()->notice("Chưa lấy được vị trí. Kiểm tra GPS rồi thử lại.")));
+        Map<Long,Integer> ranks=new HashMap<>();
+        Map<Long,JSONObject> distances=new HashMap<>();
         LinearLayout results=column();content.addView(results);
         Runnable draw=()->{
             results.removeAllViews();JSONArray a=data.optJSONArray("workers");int count=0;
+            List<JSONObject> shops=new ArrayList<>();
             for(int i=0;a!=null&&i<a.length();i++){
-                JSONObject w=a.optJSONObject(i);if(w==null||!w.optString("kind").equals("shop"))continue;
+                JSONObject w=a.optJSONObject(i);if(w!=null&&w.optString("kind").equals("shop"))shops.add(w);
+            }
+            shops.sort((x,y)->Integer.compare(ranks.getOrDefault(x.optLong("id"),Integer.MAX_VALUE),ranks.getOrDefault(y.optLong("id"),Integer.MAX_VALUE)));
+            for(JSONObject w:shops){
                 if(cat.getSelectedItemPosition()>0&&!w.optString("cat").equals(String.valueOf(cat.getSelectedItem())))continue;
                 if(!val(city).isEmpty()&&!normalized(w.optString("city")).contains(normalized(val(city))))continue;
                 if(!normalized(w.optString("name")+" "+w.optString("cat")+" "+w.optString("city")+" "+w.optString("bio")+" "+w.optString("skills")).contains(normalized(val(query))))continue;
@@ -1044,6 +1068,9 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(10);results.addView(c,lp);
                 LinearLayout row=horizontal();c.addView(row);avatar(row,w,60);LinearLayout copy=column();copy.setPadding(dp(10),0,0,0);row.addView(copy);
                 heading(copy,w.optString("name"),18);label(copy,w.optString("cat"),15);
+                JSONObject distance=distances.get(w.optLong("id"));
+                if(distance!=null&&!distance.isNull("distanceKm"))label(copy,"Cách khoảng "+distance.optInt("distanceKm")+" km",15);
+                else if(distance!=null&&distance.optBoolean("sameCity"))label(copy,"Cùng tỉnh/thành",15);
                 listText(c,"Sản phẩm chính",w.optJSONArray("skills"));if(!w.optString("bio").isEmpty())label(c,w.optString("bio"),15);
                 photoPreview(c,w);label(c,"📍 "+w.optString("addr")+" · "+w.optString("city"),15);
                 button(c,"Xem thông tin nhà phân phối",false,()->detailProfile(w));
@@ -1061,6 +1088,18 @@ public class MainActivity extends Activity {
             public void onItemSelected(android.widget.AdapterView<?> p,View v,int n,long id){draw.run();}
             public void onNothingSelected(android.widget.AdapterView<?> p){}
         });draw.run();
+        network.execute(()->{try{
+            JSONObject r=api.call("market_rank",obj());JSONArray items=r.optJSONArray("items");
+            main.post(()->{
+                if(!page.equals("market")||!results.isAttachedToWindow())return;
+                if(r.optBoolean("hasLocation"))locationStatus.setText(r.optBoolean("hasCoordinates")?
+                    "Đang ưu tiên cửa hàng gần vị trí đã lưu.":"Đang ưu tiên cửa hàng cùng tỉnh/thành.");
+                for(int i=0;items!=null&&i<items.length();i++){
+                    JSONObject item=items.optJSONObject(i);if(item!=null){long id=item.optLong("id");ranks.put(id,i);distances.put(id,item);}
+                }
+                draw.run();
+            });
+        }catch(Exception ignored){}});
     }
     private void chats(){
         screen("chats","Tin nhắn");heading(content,"Tin nhắn",24);
@@ -1360,7 +1399,13 @@ public class MainActivity extends Activity {
         for(int i=0;previous!=null&&i<previous.length();i++)selected.add(previous.optString(i));
         final double[] coords={w.isNull("serviceLat")?Double.NaN:w.optDouble("serviceLat"),
             w.isNull("serviceLng")?Double.NaN:w.optDouble("serviceLng")};
+        final double[] shopCoords={w.isNull("shopLat")?Double.NaN:w.optDouble("shopLat"),
+            w.isNull("shopLng")?Double.NaN:w.optDouble("shopLng")};
         if(shop){
+            TextView pin=label(c,Double.isNaN(shopCoords[0])?"Chưa đặt vị trí cửa hàng":"Đã lưu vị trí cửa hàng",15);
+            button(c,"📍 Đặt vị trí tại cửa hàng",false,()->locate(l->{
+                shopCoords[0]=l.getLatitude();shopCoords[1]=l.getLongitude();pin.setText("Đã lấy vị trí. Lưu thông tin để cập nhật.");
+            },()->notice("Chưa lấy được vị trí cửa hàng. Kiểm tra GPS rồi thử lại.")));
             List<String> cats=Arrays.asList("Sắt thép","Xi măng, gạch, cát đá","Sơn và chống thấm","Thiết bị vệ sinh","Điện, dây cáp","Ống nước, phụ kiện","Gỗ, nội thất","Kính, nhôm","Phụ kiện nhôm kính, bản lề","Vật tư quảng cáo","Vật liệu khác");
             cat.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,cats));cat.setSelection(Math.max(0,cats.indexOf(w.optString("cat"))));c.addView(cat);
             List<String> skills=new ArrayList<>();JSONArray sk=w.optJSONArray("skills");for(int i=0;sk!=null&&i<sk.length();i++)skills.add(sk.optString(i));
@@ -1441,6 +1486,7 @@ public class MainActivity extends Activity {
                 JSONObject cvJson=obj("workType",shop?"":"freelance","serviceModes",shop?new JSONArray():new JSONArray().put("service_247"),
                     "serviceSkills",groups,"serviceTasks",tasks);
                 if(!shop&&!Double.isNaN(coords[0])&&!Double.isNaN(coords[1])){cvJson.put("serviceLat",coords[0]);cvJson.put("serviceLng",coords[1]);}
+                if(shop&&!Double.isNaN(shopCoords[0])&&!Double.isNaN(shopCoords[1])){cvJson.put("shopLat",shopCoords[0]);cvJson.put("shopLng",shopCoords[1]);}
                 for(String k:new String[]{"work","edu","cert","award"})cvJson.put(k,shop?new JSONArray():cv.get(k));
                 long id=w.optLong("id",0);if(id==0)id=(new java.security.SecureRandom().nextLong()&((1L<<52)-1))+1;
                 JSONObject profile=obj("id",id,"name",val(name),"cat",primary,"city",val(city),"addr",shop?val(address):w.optString("addr"),
