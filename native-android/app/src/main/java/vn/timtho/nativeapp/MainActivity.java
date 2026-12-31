@@ -717,11 +717,27 @@ public class MainActivity extends Activity {
         accountRow(security,"ⓘ","Chính sách quyền riêng tư","",()->openPrivacy(),false);
         LinearLayout session=accountSection("Phiên đăng nhập");
         accountRow(session,"→","Đăng xuất","",()->request("logout",obj(),r->{api.clear();me=null;data=obj();auth(false,null);},null),false);
-        accountRow(session,"×","Xóa tài khoản","",()->new AlertDialog.Builder(this)
-            .setMessage("Xóa vĩnh viễn tài khoản và dữ liệu liên quan?")
-            .setNegativeButton("Hủy",null).setPositiveButton("Xóa",(d,n)->request("delete_account",obj(),r->{
-                api.clear();me=null;data=obj();auth(false,null);
-            },null)).show(),true);
+        accountRow(session,"×","Xóa tài khoản","",this::confirmAccountDeletion,true);
+    }
+    private void confirmAccountDeletion(){
+        request("account_work_pending",obj(),r->{
+            JSONArray items=r.optJSONArray("items");
+            if(items!=null&&items.length()>0){
+                String[] names=new String[items.length()];
+                for(int i=0;i<items.length();i++)names[i]=items.optJSONObject(i).optString("title")+" · Mở tin nhắn";
+                new AlertDialog.Builder(this).setTitle("Còn công việc chưa kết thúc")
+                    .setMessage("Hãy chọn Hoàn thành hoặc Hủy đơn trong Tin nhắn trước khi xóa tài khoản.")
+                    .setItems(names,(d,n)->{
+                        JSONObject item=items.optJSONObject(n);
+                        request("account_work_open",obj("type",item.optString("type"),"id",item.optString("id")),x->chat(x.optString("conv")),null);
+                    }).setNegativeButton("Quay lại",null).show();
+                return;
+            }
+            new AlertDialog.Builder(this).setMessage("Xóa vĩnh viễn tài khoản và dữ liệu liên quan?")
+                .setNegativeButton("Hủy",null).setPositiveButton("Xóa",(d,n)->request("delete_account",obj(),x->{
+                    api.clear();me=null;data=obj();auth(false,null);
+                },null)).show();
+        },null);
     }
     private void openPrivacy(){
         try{
@@ -1184,9 +1200,32 @@ public class MainActivity extends Activity {
             });
         }catch(Exception e){main.post(()->{chatLoading=false;if(page.equals(origin)&&chatMessages.getChildCount()==0)notice("Không tải được tin nhắn. Hãy thử lại.");});}});
     }
+    private void workButton(LinearLayout panel,String title,String op,JSONObject args,String chatId){
+        button(panel,title,false,()->new AlertDialog.Builder(this).setMessage("Xác nhận cập nhật trạng thái công việc?")
+            .setNegativeButton("Hủy",null).setPositiveButton("Xác nhận",(d,n)->request(op,args,r->refreshChat(chatId),null)).show());
+    }
     private void drawChat(String id,JSONObject cv){
         boolean atBottom=scroll.getChildCount()==0||scroll.getScrollY()+scroll.getHeight()>=content.getHeight()-dp(100);
         chatMessages.removeAllViews();boolean worker=!cv.optString("owner").equals(me.optString("id"));
+        JSONArray work=cv.optJSONArray("work");
+        for(int i=0;work!=null&&i<work.length();i++){
+            JSONObject item=work.optJSONObject(i);if(item==null)continue;
+            LinearLayout panel=column();panel.setPadding(dp(12),dp(10),dp(12),dp(10));
+            panel.setBackground(shape(Color.WHITE,14,0xffe4d9bf));chatMessages.addView(panel);
+            heading(panel,item.optString("title"),17);String type=item.optString("type"),status=item.optString("status"),wid=item.optString("id");
+            label(panel,(type.equals("job")?"Công việc":"Hợp đồng")+" · "+status,15);
+            if(type.equals("job")&&!worker){
+                workButton(panel,"Hoàn thành","job_done_confirm",obj("job",Long.parseLong(wid)),id);
+                workButton(panel,"Hủy việc","job_cancel",obj("job",Long.parseLong(wid)),id);
+            }else if(type.equals("contract")){
+                if(!worker&&status.equals("accepted"))workButton(panel,"Bắt đầu","contract_status",obj("id",wid,"status","in_progress"),id);
+                if(worker&&status.equals("in_progress"))workButton(panel,"Báo hoàn thành","contract_status",obj("id",wid,"status","completion_requested"),id);
+                if(!worker&&(status.equals("completion_requested")||status.equals("disputed")))workButton(panel,"Hoàn thành","contract_status",obj("id",wid,"status","completed"),id);
+                if((!worker&&Arrays.asList("proposed","accepted","in_progress","completion_requested","disputed").contains(status))||(worker&&status.equals("proposed")))
+                    workButton(panel,"Hủy hợp đồng","contract_status",obj("id",wid,"status","cancelled"),id);
+                if(worker&&status.equals("proposed"))workButton(panel,"Chấp nhận","contract_status",obj("id",wid,"status","accepted"),id);
+            }
+        }
         String contact=cv.optString(worker?"ownerName":"workerName");
         String photo=cv.optString(worker?"ownerLogo":"workerPhoto");
         String key=contact+"|"+photo+"|"+worker;

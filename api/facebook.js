@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { getDb } from "../lib/db.js";
 import { syncFacebookAvatar } from "../lib/facebook-avatar.js";
+import { deleteAccountSafely } from "../lib/account-deletion.js";
 
 const db = getDb();
 const COOKIE = "fb_oauth";
@@ -66,9 +67,10 @@ async function handleDeletion(req, res, origin) {
   try {
     const fbId = signedRequestData(facebookBody(req).signed_request);
     const confirmationCode = crypto.randomBytes(18).toString("hex"), now = Date.now();
-    await db.query("insert into facebook_deletion_requests (confirmation_code,completed_at) values ($1,$2)", [confirmationCode, now]);
     const account = (await db.query("select user_id from social_accounts where provider='facebook' and provider_user_id=$1", [fbId]))[0];
-    if (account) await db.query("delete from users where id=$1", [account.user_id]);
+    if (account && !await deleteAccountSafely(db.query,account.user_id))
+      return res.status(409).json({error:"Hãy mở Tìm thợ, hoàn thành hoặc hủy công việc trong Tin nhắn rồi yêu cầu xóa lại."});
+    await db.query("insert into facebook_deletion_requests (confirmation_code,completed_at) values ($1,$2)", [confirmationCode, now]);
     return res.status(200).json({ url: origin + "/api/facebook?action=deletion_status&code=" + confirmationCode, confirmation_code: confirmationCode });
   } catch (e) {
     console.error("Facebook data deletion failed:", e?.message || "unknown");

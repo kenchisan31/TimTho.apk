@@ -220,9 +220,9 @@ create index if not exists idx_reports_status_created on reports(status, created
 
 create table if not exists contracts (
   id text primary key,
-  job_id bigint not null references jobs(id) on delete restrict,
-  owner_id text not null references users(id) on delete restrict,
-  worker_id bigint not null references workers(id) on delete restrict,
+  job_id bigint references jobs(id) on delete set null,
+  owner_id text references users(id) on delete set null,
+  worker_id bigint references workers(id) on delete set null,
   amount numeric(14,2) not null default 0 check(amount >= 0),
   currency text not null default 'VND',
   terms text not null default '',
@@ -238,8 +238,8 @@ create index if not exists idx_contracts_worker on contracts(worker_id, created_
 create table if not exists transactions (
   id text primary key,
   contract_id text not null references contracts(id) on delete restrict,
-  payer_id text not null references users(id) on delete restrict,
-  payee_id text references users(id) on delete restrict,
+  payer_id text references users(id) on delete set null,
+  payee_id text references users(id) on delete set null,
   kind text not null check(kind in ('deposit','balance','platform_fee','refund')),
   provider text not null default 'manual',
   amount numeric(14,2) not null check(amount >= 0),
