@@ -1,6 +1,6 @@
 /* Tìm thợ – giao diện dùng chung cho cả 3 trang. Dữ liệu/đăng nhập nằm trong data.js (gọi API /api/rpc, database Neon). */
 
-const CATS=["Thợ cơ khí","Thợ điện","Kỹ sư công trình","May mặc"],ICON={"Thợ cơ khí":"⚙️","Thợ điện":"⚡","Kỹ sư công trình":"🏗️","May mặc":"🧵"};
+const CATS=["Thợ cơ khí","Thợ điện","Kỹ sư công trình","May mặc","Nhôm kính & cơ khí","Quảng cáo & in ấn"],ICON={"Thợ cơ khí":"⚙️","Thợ điện":"⚡","Kỹ sư công trình":"🏗️","May mặc":"🧵","Nhôm kính & cơ khí":"🪟","Quảng cáo & in ấn":"📣"};
 const WORKMODE={seasonal:"",freelance:"",team:"",both:""};
 const GR=["linear-gradient(135deg,#fde68a,#f59e0b)","linear-gradient(135deg,#bfdbfe,#3b82f6)","linear-gradient(135deg,#bbf7d0,#22c55e)","linear-gradient(135deg,#fbcfe8,#ec4899)"];
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -110,6 +110,8 @@ const fld=(l,h)=>`<label class="fl"><span>${l}</span>${h}</label>`;
 
 /* ---------- DANH SÁCH KỸ NĂNG THEO NGÀNH ---------- */
 const SKILLS={
+"Nhôm kính & cơ khí":["Lắp cửa nhôm kính","Cửa kính cường lực","Bản lề sàn","Bản lề cửa nhôm","Khóa cửa kính","Tay co thủy lực","Ray cửa lùa","Lan can kính","Mái kính","Hàn nhôm","Hàn sắt, thép","Gia công inox","Cắt, chấn tôn","Gia công CNC"],
+"Quảng cáo & in ấn":["Thiết kế logo","Thiết kế nhận diện thương hiệu","Thiết kế biển quảng cáo","Biển Alu","Biển Mica","Biển hộp đèn","Chữ nổi Mica","Chữ nổi inox","Đèn LED","Màn hình LED","In bạt","In decal","In UV","In poster, standee","Dán quảng cáo","Thi công khung biển"],
 "Thợ cơ khí":["Hàn TIG","Hàn MIG/MAG","Hàn que","Hàn nhôm","Hàn ống/đường ống","Tiện","Phay","Bào","Mài","Gia công CNC","Gia công inox","Gia công sắt thép","Cắt laser/plasma","Chấn gấp tôn","Làm khung thép/mái che","Cửa sắt/cổng/hàng rào","Lan can/cầu thang sắt","Đọc bản vẽ cơ khí","Bảo trì máy","Sửa chữa máy công nghiệp","Sửa động cơ/hộp số","Thủy lực – khí nén","Lắp đặt dây chuyền","Sửa chữa ô tô","Sửa chữa xe máy","Lắp đặt cân/băng tải"],
 "Thợ điện":["Điện dân dụng","Điện công nghiệp","Đi dây âm tường","Điện 3 pha","Tủ điện","Lắp tủ phân phối","Điện chiếu sáng","Điện mặt trời","Camera","Mạng LAN/Wifi","Điện nhẹ","Chống sét – tiếp địa","Báo cháy – PCCC","Điều hòa – điện lạnh","Máy phát điện","Bơm nước – động cơ điện","PLC/tự động hóa","Sửa thiết bị điện","Lắp thang máy","Đọc bản vẽ điện","Đấu nối trạm biến áp","Đo kiểm – nghiệm thu điện"],
 "Kỹ sư công trình":["Giám sát","Bóc tách KL","Kết cấu","Thiết kế kiến trúc","Dự toán","Quản lý dự án","An toàn lao động","Nghiệm thu – hoàn công","Khảo sát địa chất","Thi công móng/cọc","Bê tông cốt thép","Xây dựng dân dụng","Nhà xưởng – kết cấu thép","Cầu đường","Cấp thoát nước","Hệ thống MEP","AutoCAD","Revit","SAP2000/ETABS","Xin phép xây dựng","Cải tạo – sửa chữa nhà","Chống thấm"],
@@ -218,8 +220,8 @@ const jAddr=j=>{const c=normCity(j.city||""),a=String(j.addr||"").trim();return 
 const mapUrl=j=>"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(jAddr(j));
 
 /* ---------- CHỢ VẬT LIỆU XÂY DỰNG ---------- */
-const SHOPCATS=["Sắt thép","Xi măng, gạch, cát đá","Sơn và chống thấm","Thiết bị vệ sinh","Điện, dây cáp","Ống nước, phụ kiện","Gỗ, nội thất","Kính, nhôm","Vật liệu khác"];
-const SICON={"Sắt thép":"🔩","Xi măng, gạch, cát đá":"🧱","Sơn và chống thấm":"🎨","Thiết bị vệ sinh":"🚽","Điện, dây cáp":"🔌","Ống nước, phụ kiện":"🚰","Gỗ, nội thất":"🪵","Kính, nhôm":"🪟","Vật liệu khác":"📦"};
+const SHOPCATS=["Sắt thép","Xi măng, gạch, cát đá","Sơn và chống thấm","Thiết bị vệ sinh","Điện, dây cáp","Ống nước, phụ kiện","Gỗ, nội thất","Kính, nhôm","Phụ kiện nhôm kính, bản lề","Vật tư quảng cáo","Vật liệu khác"];
+const SICON={"Sắt thép":"🔩","Xi măng, gạch, cát đá":"🧱","Sơn và chống thấm":"🎨","Thiết bị vệ sinh":"🚽","Điện, dây cáp":"🔌","Ống nước, phụ kiện":"🚰","Gỗ, nội thất":"🪵","Kính, nhôm":"🪟","Phụ kiện nhôm kính, bản lề":"🔩","Vật tư quảng cáo":"📣","Vật liệu khác":"📦"};
 const shopCatOpts=a=>(a?'<option value="">Tất cả loại vật liệu</option>':"")+SHOPCATS.map(c=>`<option>${c}</option>`).join("");
 const shopPhotos=w=>(((w.albums||[])[0]||{}).photos||[]).map(p=>p.src).filter(Boolean);
 const telHref=p=>"tel:"+String(p||"").replace(/[^\d+]/g,"");

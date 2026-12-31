@@ -328,7 +328,7 @@ public class MainActivity extends Activity {
         boolean edit=j!=null;JSONObject old=edit?j:obj();screen("job-form",edit?"Sửa dự án":"Đăng dự án");
         button(content,"← Dự án của tôi",false,()->jobs(true));LinearLayout c=card();
         EditText title=field(c,"Tên dự án",old.optString("title"),false);
-        Spinner cat=new Spinner(this);List<String> cats=Arrays.asList("Thợ cơ khí","Thợ điện","Kỹ sư công trình","May mặc");
+        Spinner cat=new Spinner(this);List<String> cats=Arrays.asList("Thợ cơ khí","Thợ điện","Kỹ sư công trình","May mặc","Nhôm kính & cơ khí","Quảng cáo & in ấn");
         cat.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,cats));cat.setSelection(Math.max(0,cats.indexOf(old.optString("cat"))));c.addView(cat);
         EditText city=cityField(c,old.optString("city")),addr=field(c,"Địa chỉ cụ thể",old.optString("addr"),false);
         EditText budget=field(c,"Ngân sách",old.optString("budget"),false),days=field(c,"Số công dự kiến",old.optString("days"),false);
@@ -872,7 +872,7 @@ public class MainActivity extends Activity {
         screen("market","Chợ");heading(content,"Chợ vật liệu xây dựng",24);
         label(content,"Khám phá nhà phân phối, sản phẩm và khu vực phục vụ.",16);
         EditText query=field(content,"Tìm cửa hàng, vật liệu, khu vực…","",false);
-        String[] cats={"Tất cả loại vật liệu","Sắt thép","Xi măng, gạch, cát đá","Sơn và chống thấm","Thiết bị vệ sinh","Điện, dây cáp","Ống nước, phụ kiện","Gỗ, nội thất","Kính, nhôm","Vật liệu khác"};
+        String[] cats={"Tất cả loại vật liệu","Sắt thép","Xi măng, gạch, cát đá","Sơn và chống thấm","Thiết bị vệ sinh","Điện, dây cáp","Ống nước, phụ kiện","Gỗ, nội thất","Kính, nhôm","Phụ kiện nhôm kính, bản lề","Vật tư quảng cáo","Vật liệu khác"};
         Spinner cat=new Spinner(this);cat.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,cats));content.addView(cat);
         EditText city=cityField(content,"");city.setHint("Tất cả tỉnh/thành");
         LinearLayout results=column();content.addView(results);
@@ -1204,7 +1204,7 @@ public class MainActivity extends Activity {
         final double[] coords={w.isNull("serviceLat")?Double.NaN:w.optDouble("serviceLat"),
             w.isNull("serviceLng")?Double.NaN:w.optDouble("serviceLng")};
         if(shop){
-            List<String> cats=Arrays.asList("Sắt thép","Xi măng, gạch, cát đá","Sơn và chống thấm","Thiết bị vệ sinh","Điện, dây cáp","Ống nước, phụ kiện","Gỗ, nội thất","Kính, nhôm","Vật liệu khác");
+            List<String> cats=Arrays.asList("Sắt thép","Xi măng, gạch, cát đá","Sơn và chống thấm","Thiết bị vệ sinh","Điện, dây cáp","Ống nước, phụ kiện","Gỗ, nội thất","Kính, nhôm","Phụ kiện nhôm kính, bản lề","Vật tư quảng cáo","Vật liệu khác");
             cat.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,cats));cat.setSelection(Math.max(0,cats.indexOf(w.optString("cat"))));c.addView(cat);
             List<String> skills=new ArrayList<>();JSONArray sk=w.optJSONArray("skills");for(int i=0;sk!=null&&i<sk.length();i++)skills.add(sk.optString(i));
             products=field(c,"Sản phẩm chính, cách nhau dấu phẩy",String.join(", ",skills),false);

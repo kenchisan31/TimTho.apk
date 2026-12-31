@@ -1,6 +1,16 @@
 // Bộ chọn dịch vụ dành cho khách thuê.
 (() => {
   const drawings = {
+    "Cửa nhôm kính": '<path d="M10 6h44v51H10z" fill="#79b6eb"/><path d="M15 11h15v41H15zM34 11h15v41H34z" fill="#d8efff"/><path d="M26 29v8m12-8v8" fill="none"/>',
+    "Cửa kính cường lực": '<path d="M12 5h39v51H12z" fill="#79b6eb"/><path d="M17 10h29v41H17z" fill="#d8efff"/><path d="M37 26v12m-3-9h6M16 49h8v4h-8z" fill="#ffbf55"/>',
+    "Bản lề & phụ kiện": '<path d="M8 16h20v33H8zM36 16h20v33H36z" fill="#79b6eb"/><path d="M28 12h8v41h-8z" fill="#ffbf55"/><path d="M14 23h4v4h-4zM14 38h4v4h-4zM46 23h4v4h-4zM46 38h4v4h-4z" fill="#d8efff"/>',
+    "Gia công cơ khí": '<path d="M26 5h12l2 7 6 3 7-3 6 10-5 5v7l5 5-6 10-7-3-6 3-2 8H26l-2-8-6-3-7 3-6-10 5-5v-7l-5-5 6-10 7 3 6-3z" fill="#79b6eb"/><path d="M22 31a10 10 0 1 0 20 0a10 10 0 1 0 -20 0z" fill="#d8efff"/>',
+    "Lan can & mái kính": '<path d="M5 24 29 9l30 15v5H5z" fill="#79b6eb"/><path d="M11 30v24m14-24v24m14-24v24m14-24v24M7 42h49M7 54h49" fill="none"/>',
+    "Thiết kế quảng cáo": '<path d="M7 8h50v37H7z" fill="#79b6eb"/><path d="M12 13h40v26H12z" fill="#d8efff"/><path d="m19 34 9-15 8 15m-13-6h9m7-8h8m-8 6h8" fill="none"/><path d="M26 45v8h-9v4h30v-4H36v-8z" fill="#ffbf55"/>',
+    "Biển bảng quảng cáo": '<path d="M5 10h54v30H5z" fill="#79b6eb"/><path d="M10 15h44v20H10z" fill="#d8efff"/><path d="M16 20h22m-22 9h32M15 40v14m34-14v14" fill="none"/>',
+    "Chữ nổi & LED": '<path d="M7 48 23 9h9l16 39H36l-3-9H21l-3 9z" fill="#79b6eb"/><path d="m24 30 4-12 4 12z" fill="#d8efff"/><path d="M49 9v9m-5-5h10m-5 13v8m-4-4h8" fill="none"/>',
+    "In ấn quảng cáo": '<path d="M17 5h30v19H17zM12 40h40v18H12z" fill="#d8efff"/><path d="M7 20h50v24H7z" fill="#79b6eb"/><path d="M14 37h36v7H14z" fill="#d8efff"/><path d="M44 26h6" fill="none"/>',
+    "Thi công quảng cáo": '<path d="M6 7h43v27H6z" fill="#79b6eb"/><path d="M11 12h33v17H11z" fill="#d8efff"/><path d="M15 34v22m25-22v22M10 56h36" fill="none"/><path d="m43 42 12-12 5 5-12 12z" fill="#ffbf55"/>',
     "Máy nước nóng": '<rect x="19" y="5" width="26" height="43" rx="8" fill="#77b8ef"/><rect x="23" y="9" width="18" height="29" rx="5" fill="#d8efff"/><circle cx="32" cy="42" r="3" fill="#ffb64b"/><path d="M25 48v8m14-8v8" />',
     "Máy giặt": '<rect x="10" y="7" width="44" height="49" rx="6" fill="#73b4eb"/><path d="M10 18h44"/><circle cx="32" cy="36" r="14" fill="#d9efff"/><circle cx="32" cy="36" r="9" fill="#69a9e2"/><path d="M17 12h10m17 0h3"/>',
     "Máy lạnh (Điều hòa)": '<rect x="5" y="12" width="54" height="25" rx="5" fill="#8ac5f3"/><path d="M9 26h46m-41 6h36m-30 9-3 8m15-8-3 12m15-12-3 8" fill="none"/>',

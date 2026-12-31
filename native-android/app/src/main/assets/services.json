@@ -295,5 +295,317 @@
         ]
       }
     ]
+  },
+  {
+    "name": "Nhôm kính & cơ khí",
+    "icon": "⚙️",
+    "sections": [
+      {
+        "name": "Cửa nhôm kính",
+        "icon": "🪟",
+        "tasks": [
+          [
+            "Lắp cửa nhôm kính",
+            "🪛",
+            1
+          ],
+          [
+            "Sửa cửa nhôm kính",
+            "🔧",
+            1
+          ],
+          [
+            "Thay gioăng cửa nhôm kính",
+            "🔧",
+            1
+          ],
+          [
+            "Lắp vách nhôm kính",
+            "🪟"
+          ],
+          [
+            "Cân chỉnh cửa nhôm",
+            "🔧",
+            1
+          ]
+        ]
+      },
+      {
+        "name": "Cửa kính cường lực",
+        "icon": "🚪",
+        "tasks": [
+          [
+            "Lắp cửa kính cường lực",
+            "🚪",
+            1
+          ],
+          [
+            "Thay kính cường lực",
+            "🪟",
+            1
+          ],
+          [
+            "Chỉnh cửa kính cường lực",
+            "🔧",
+            1
+          ],
+          [
+            "Lắp vách kính cường lực",
+            "🪟"
+          ],
+          [
+            "Thay tay nắm cửa kính",
+            "🪛",
+            1
+          ]
+        ]
+      },
+      {
+        "name": "Bản lề & phụ kiện",
+        "icon": "🔩",
+        "tasks": [
+          [
+            "Thay bản lề sàn cửa kính",
+            "🔧",
+            1
+          ],
+          [
+            "Thay bản lề cửa nhôm",
+            "🔧",
+            1
+          ],
+          [
+            "Lắp khóa cửa kính",
+            "🔑",
+            1
+          ],
+          [
+            "Thay tay co thủy lực",
+            "🔧",
+            1
+          ],
+          [
+            "Sửa ray cửa lùa",
+            "🔩",
+            1
+          ],
+          [
+            "Thay bản lề tủ bếp",
+            "🔧",
+            1
+          ],
+          [
+            "Lắp bản lề bật tủ",
+            "🔩"
+          ],
+          [
+            "Chỉnh bản lề cửa kính",
+            "🔧",
+            1
+          ]
+        ]
+      },
+      {
+        "name": "Gia công cơ khí",
+        "icon": "⚙️",
+        "tasks": [
+          [
+            "Hàn sắt, thép",
+            "⚙️"
+          ],
+          [
+            "Hàn nhôm",
+            "⚙️"
+          ],
+          [
+            "Gia công inox",
+            "🔩"
+          ],
+          [
+            "Cắt, chấn tôn",
+            "🛠️"
+          ],
+          [
+            "Gia công CNC",
+            "⚙️"
+          ],
+          [
+            "Sửa chữa khung kim loại",
+            "🔧",
+            1
+          ]
+        ]
+      },
+      {
+        "name": "Lan can & mái kính",
+        "icon": "🏗️",
+        "tasks": [
+          [
+            "Lắp lan can kính",
+            "🪟"
+          ],
+          [
+            "Sửa lan can kính",
+            "🔧",
+            1
+          ],
+          [
+            "Lắp mái kính",
+            "🏗️"
+          ],
+          [
+            "Lắp cầu thang kính",
+            "🪟"
+          ],
+          [
+            "Lắp khung sắt mái che",
+            "🛠️"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Quảng cáo & in ấn",
+    "icon": "📣",
+    "sections": [
+      {
+        "name": "Thiết kế quảng cáo",
+        "icon": "🎨",
+        "tasks": [
+          [
+            "Thiết kế logo",
+            "🎨"
+          ],
+          [
+            "Thiết kế bộ nhận diện thương hiệu",
+            "🎨"
+          ],
+          [
+            "Thiết kế biển quảng cáo",
+            "🎨"
+          ],
+          [
+            "Thiết kế banner, poster",
+            "🖼️"
+          ],
+          [
+            "Thiết kế menu, catalogue",
+            "📄"
+          ]
+        ]
+      },
+      {
+        "name": "Biển bảng quảng cáo",
+        "icon": "🪧",
+        "tasks": [
+          [
+            "Làm biển quảng cáo Alu",
+            "🪧"
+          ],
+          [
+            "Làm biển quảng cáo Mica",
+            "🪧"
+          ],
+          [
+            "Làm biển hộp đèn",
+            "💡"
+          ],
+          [
+            "Sửa biển quảng cáo",
+            "🔧",
+            1
+          ],
+          [
+            "Lắp biển hiệu cửa hàng",
+            "🪧",
+            1
+          ]
+        ]
+      },
+      {
+        "name": "Chữ nổi & LED",
+        "icon": "💡",
+        "tasks": [
+          [
+            "Làm chữ nổi Mica",
+            "💡"
+          ],
+          [
+            "Làm chữ nổi inox",
+            "🔩"
+          ],
+          [
+            "Lắp chữ nổi LED",
+            "💡",
+            1
+          ],
+          [
+            "Sửa đèn LED biển quảng cáo",
+            "🔧",
+            1
+          ],
+          [
+            "Lắp màn hình LED quảng cáo",
+            "💡"
+          ]
+        ]
+      },
+      {
+        "name": "In ấn quảng cáo",
+        "icon": "🖨️",
+        "tasks": [
+          [
+            "In bạt quảng cáo",
+            "🖨️"
+          ],
+          [
+            "In decal quảng cáo",
+            "🖨️"
+          ],
+          [
+            "In UV trên vật liệu",
+            "🖨️"
+          ],
+          [
+            "In poster, standee",
+            "🖼️"
+          ],
+          [
+            "In tờ rơi, namecard",
+            "📄"
+          ]
+        ]
+      },
+      {
+        "name": "Thi công quảng cáo",
+        "icon": "🛠️",
+        "tasks": [
+          [
+            "Dán decal kính",
+            "🪟",
+            1
+          ],
+          [
+            "Dán quảng cáo xe",
+            "🖼️"
+          ],
+          [
+            "Thi công khung biển quảng cáo",
+            "🛠️"
+          ],
+          [
+            "Tháo dỡ biển quảng cáo",
+            "🔧",
+            1
+          ],
+          [
+            "Lắp đặt standee quảng cáo",
+            "🪧",
+            1
+          ]
+        ]
+      }
+    ]
   }
 ]

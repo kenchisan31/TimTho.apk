@@ -250,3 +250,7 @@ create table if not exists transactions (
   updated_at bigint not null
 );
 create index if not exists idx_transactions_contract on transactions(contract_id, created_at desc);
+create table if not exists platform_settings (
+  key text primary key,
+  value text not null default ''
+);
