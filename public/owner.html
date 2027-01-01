@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>Tìm thợ – Dành cho khách hàng</title><link rel="stylesheet" href="style.css"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-180.png">
-<meta name="theme-color" content="#f1d987"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Tìm thợ"><link rel="stylesheet" href="service-picker.css"><link rel="stylesheet" href="feed.css"><script src="/dialogs.js"></script></head><body>
+<meta name="theme-color" content="#f1d987"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Tìm thợ"><link rel="stylesheet" href="service-picker.css"><link rel="stylesheet" href="feed.css"><link rel="stylesheet" href="desktop-workspace.css"><script src="desktop-workspace.js" defer></script><script src="/dialogs.js"></script></head><body>
 <header><div class="in nav" id="nav"></div></header><main class="in" id="app"></main>
 <script src="config.js"></script>
 <script src="data.js"></script>
@@ -83,8 +83,8 @@ function vCho(){$("#app").innerHTML=`<h1>Chợ vật liệu xây dựng</h1><div
 $("#c").value=cc;comboInit("cb-p",PROV.map(p=>p[0]),cp,"Tất cả tỉnh/thành",v=>{cp=v;vCho()},provAlias);
 $("#q").oninput=e=>{cq=e.target.value;$("#lst").innerHTML=chList()};$("#c").onchange=e=>{cc=e.target.value;vCho()};const draw=()=>{const el=$("#lst");if(el)el.innerHTML=chList();bindMarketLocation(draw)};bindMarketLocation(draw);loadMarketRanking(draw)}
 function route(){const supplier=S?.role==="sup";if(supplier){if(!S)return;const h0=location.hash.slice(1);if(h0==="gianhang"){location.replace("/supplier.html#gianhang");return}}else if(!guard("biz"))return;const h=location.hash.slice(1)||"bangtin",isW=/^w-\d+$/.test(h),isShop=/^shop-\d+$/.test(h),chatMatch=/^chat-(c[\da-f]+)$/i.exec(h);if(h==="chat"||chatMatch){CH.open=true;if(chatMatch)CH.cur=chatMatch[1];setChatActivity();$("#nav").innerHTML=navHtml(supplier?"sup":"biz","chat",false);chatDraw();return}if(CH.open){CH.open=false;CH.cur=null;setChatActivity();chatDraw()}
-const allowed=supplier?["bangtin","tho","tho-dich-vu","tho-dich-vu-nhom","tho-gan","cho","taikhoan"]:["bangtin","tho","tho-dich-vu","tho-dich-vu-nhom","tho-gan","cho","taikhoan"];if(!allowed.includes(h)&&!isW&&!isShop){location.hash="tho";return}
+const allowed=supplier?["quan-ly-bai","bangtin","tho","tho-dich-vu","tho-dich-vu-nhom","tho-gan","cho","taikhoan"]:["quan-ly-bai","bangtin","tho","tho-dich-vu","tho-dich-vu-nhom","tho-gan","cho","taikhoan"];if(!allowed.includes(h)&&!isW&&!isShop){location.hash="tho";return}
 $("#nav").innerHTML=navHtml(supplier?"sup":"biz",isShop?"cho":h,isW);if(h==="tho-gan"&&skipNearbyRouteOnce){skipNearbyRouteOnce=false;scrollTo(0,0);return}
-if(h==="bangtin")renderFeed($("#app"));else if(isW)vProfile(+h.slice(2));else if(isShop)vShopProfile(+h.slice(5));else({tho:vTho,"tho-dich-vu":vService,"tho-dich-vu-nhom":vService,"tho-gan":vNearby,cho:vCho,taikhoan:vAccount})[h]();scrollTo(0,0)}
+if(h==="quan-ly-bai")renderFeed($("#app"),{mineOnly:true});else if(h==="bangtin")renderFeed($("#app"));else if(isW)vProfile(+h.slice(2));else if(isShop)vShopProfile(+h.slice(5));else({tho:vTho,"tho-dich-vu":vService,"tho-dich-vu-nhom":vService,"tho-gan":vNearby,cho:vCho,taikhoan:vAccount})[h]();scrollTo(0,0)}
 startPage();
 </script><script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));</script><script src="/notifications.js" defer></script></body></html>

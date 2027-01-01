@@ -41,7 +41,7 @@
   function card(p) {
     const photo=p.photo&&/^\/api\/img\?id=[a-f0-9]{24}$/.test(p.photo)?`<img src="${safe(p.photo)}" alt="">`:safe(p.author.slice(0,1).toUpperCase());
     return `<article class="feed-card" data-id="${safe(p.id)}"><div class="feed-author"><span class="feed-avatar">${photo}</span><div><b>${safe(p.author)}</b><small>${safe(p.city)} · ${safe(time(p.createdAt))}</small></div></div>
-      <div class="feed-tags"><span>${safe(kinds[p.kind])}</span>${p.boosted?"<span>Được quảng bá</span>":""}${p.distanceKm!=null?`<span>Khoảng ${p.distanceKm} km</span>`:""}</div>
+      <div class="feed-tags"><span class="feed-kind">${safe(kinds[p.kind]||"Bài viết")}</span>${p.boosted?"<span>Được quảng bá</span>":""}${p.distanceKm!=null?`<span>Khoảng ${p.distanceKm} km</span>`:""}</div>
       <h2>${safe(p.title)}</h2><p class="feed-body ${p.body.length>180||p.body.split("\n").length>3?"clamped":""}">${safe(p.body)}</p><button type="button" class="feed-expand" data-act="expand" ${p.body.length>180||p.body.split("\n").length>3?"":"hidden"}>Xem thêm</button>
       <div class="feed-photos">${(p.photos||[]).filter(x=>/^\/api\/img\?id=[a-f0-9]{24}$/.test(x)).slice(0,4).map((x,i)=>`<button type="button" data-act="photo" data-index="${i}" aria-label="Xem ảnh ${i+1}"><img src="${safe(x)}" alt="" loading="lazy">${i===3&&p.photos.length>4?`<span>+${p.photos.length-3}</span>`:""}</button>`).join("")}</div>
       <div class="feed-stats"><span data-reactions>${summary(p.reactions)} ${p.likes||""}</span><button type="button" data-act="comments">${p.comments? p.comments+" bình luận":"Bình luận"}</button></div>
@@ -73,7 +73,7 @@
       try {
         const photos=[];for(const file of files)photos.push((await api("upload",{data:await imageData(file)})).url);
         const a={kind:form.elements.kind.value,title:form.elements.title.value,body:form.elements.body.value,city:form.elements.city.value,photos};
-        await api("feed_publish",a);city="";try{localStorage.removeItem("timtho_feed_city");}catch{}
+        await api("feed_publish",a);dispatchEvent(new Event("timtho:feed-changed"));city="";try{localStorage.removeItem("timtho_feed_city");}catch{}
         filter="";dialog.close();await load(root);
       } catch(err){msg.textContent=err.message||"Không đăng được bài.";} finally{submit.disabled=false;}
     };
@@ -82,13 +82,14 @@
   async function load(root, more=false) {
     const g=++generation;status(root,"Đang tải…");
     try {
-      const r=await api("feed_list",{city,kind:filter,...(more?{cursor:next}:{})});if(g!==generation||!root.isConnected)return;
+      const mineOnly=root.dataset.mineOnly==="1";
+      const r=await api("feed_list",{city:mineOnly?"":city,kind:filter,mineOnly,...(more?{cursor:next}:{})});if(g!==generation||!root.isConnected)return;
       if(!more){items=[];root.dataset.head=r.items[0]?.id||"";root.querySelector('[data-act="new"]').hidden=true;}
       items.push(...r.items);next=r.next;
       const list=root.querySelector(".feed-list");list.innerHTML=items.map(card).join("")||'<p>Chưa có bài phù hợp. Hãy đăng bài đầu tiên.</p>';
       bindPostReactions(list);
       root.querySelector('[data-act="more"]').hidden=next==null;status(root,"");
-      root.querySelector(".feed-location").textContent=city?"Khu vực "+city:"Bài mới nhất";
+      root.querySelector(".feed-location").textContent=mineOnly?"Bài viết của bạn, mới nhất trước":city?"Khu vực "+city:"Bài mới nhất";
     } catch(e){status(root,e.message||"Không tải được bảng tin.");}
   }
   function bindPostReactions(root){
@@ -148,15 +149,18 @@
       }catch(e){error.textContent=e.message}finally{send.disabled=false}};
     try{const r=await api("feed_comments",{id});all=r.items;next=r.next;draw()}catch(e){thread.textContent=e.message}
   }
-  window.renderFeed = function(host) {
-    host.innerHTML=`<section class="feed-page"><div class="feed-top"><div><h1>Bảng tin việc làm</h1><p class="feed-location">Bài mới nhất</p></div><button class="btn g" data-act="compose">＋ Đăng bài</button></div>
-      <div class="feed-tools"><button data-act="city">📍 Chọn khu vực</button><button data-act="refresh">Làm mới</button></div>
-      <div class="feed-filters">${[["","Tất cả"],...Object.entries(kinds)].map(([k,v])=>`<button data-filter="${k}" class="${filter===k?"active":""}">${v}</button>`).join("")}</div>
+  window.renderFeed = function(host, options={}) {
+    const mineOnly=options.mineOnly===true;
+    if(mineOnly)filter="";
+    host.innerHTML=`<section class="feed-page" data-mine-only="${mineOnly?"1":"0"}"><div class="feed-top"><div><h1>${mineOnly?"Bài đăng của tôi":"Bảng tin việc làm"}</h1><p class="feed-location">Bài mới nhất</p></div><button class="btn g" data-act="compose">＋ Đăng bài</button></div>
+      ${mineOnly||!["biz","sup"].includes(document.body.dataset.role)?"":`<button type="button" class="dw-feed-compose" data-act="compose"><span class="dw-feed-initial">${safe((typeof S!=="undefined"&&S?.name?S.name:"T").trim().slice(0,1).toUpperCase())}</span><span><strong>Bạn muốn đăng gì?</strong><small>Tìm thợ, tìm việc hoặc chia sẻ nghề</small></span><b>＋</b></button>`}
+      <div class="feed-tools">${mineOnly?"":'<button data-act="city">📍 Chọn khu vực</button>'}<button data-act="refresh">Làm mới</button></div>
+      <div class="feed-filters" aria-label="Lọc theo mục đích">${[["","Tất cả"],...Object.entries(kinds)].map(([k,v])=>`<button data-filter="${k}" aria-pressed="${filter===k}" class="${filter===k?"active":""}">${v}</button>`).join("")}</div>
       <p class="feed-status" role="status"></p><button data-act="new" hidden>Có bài viết mới · Xem</button><div class="feed-list"></div><button data-act="more" hidden>Xem thêm</button></section>`;
     const root=host.querySelector(".feed-page");
     root.onclick=async e=>{
       const b=e.target.closest("button");if(!b||!root.contains(b))return;
-      if(b.dataset.filter!==undefined){filter=b.dataset.filter;root.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===b));return load(root);}
+      if(b.dataset.filter!==undefined){filter=b.dataset.filter;root.querySelectorAll("[data-filter]").forEach(x=>{x.classList.toggle("active",x===b);x.setAttribute("aria-pressed",String(x===b))});return load(root);}
       const act=b.dataset.act,article=b.closest(".feed-card"),id=article?.dataset.id;
       try {
         if(act==="compose")return compose(root);
@@ -169,7 +173,7 @@
         if(act==="comments")return comments(article,id);
         if(act==="expand"){const body=article.querySelector(".feed-body");body.classList.toggle("clamped");b.textContent=body.classList.contains("clamped")?"Xem thêm":"Thu gọn";return;}
         if(act==="photo"){const p=items.find(x=>x.id===id);if(p)photoViewer(p.photos.filter(x=>/^\/api\/img\?id=[a-f0-9]{24}$/.test(x)),Number(b.dataset.index));return;}
-        if(act==="delete"&&await TimDialog.confirm("Xóa bài viết này?") ){await api("feed_delete",{id});return load(root);}
+        if(act==="delete"&&await TimDialog.confirm("Xóa bài viết này?") ){await api("feed_delete",{id});dispatchEvent(new Event("timtho:feed-changed"));return load(root);}
         if(act==="report"){const reason=await TimDialog.prompt("Lý do báo cáo bài viết","", "Nhập lý do báo cáo…");if(reason?.trim()){await api("feed_report",{id,reason});status(root,"Đã gửi báo cáo.");}}
       } catch(err){status(root,err.message||"Có lỗi xảy ra.");}
     };
@@ -187,7 +191,7 @@
     const timer=setInterval(async()=>{
       if(!root.isConnected){clearInterval(timer);return;}
       if(document.hidden||root.dataset.head===undefined)return;
-      try{const r=await api("feed_list",{city,kind:filter,headOnly:true});
+      try{const r=await api("feed_list",{city:mineOnly?"":city,kind:filter,mineOnly,headOnly:true});
         if(r.items[0]?.id&&r.items[0].id!==root.dataset.head)root.querySelector('[data-act="new"]').hidden=false;
       }catch{}
     },60000);

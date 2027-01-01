@@ -26,6 +26,9 @@ const stored=await db.query("select lat_cell,lng_cell from feed_posts where id=$
 assert.equal(stored.rows[0].lat_cell,null);assert.equal(stored.rows[0].lng_cell,null);
 assert.deepEqual((await rpc(owner,"feed_list")).items.map(p=>p.id),[c.id,b.id,a.id]);
 assert.deepEqual((await rpc(owner,"feed_list",{city:"Hà Nội"})).items.map(p=>p.id),[b.id,a.id]);
+assert.deepEqual((await rpc(owner,"feed_list",{mineOnly:true})).items.map(p=>p.id),[a.id]);
+assert.deepEqual((await rpc(tech,"feed_list",{mineOnly:true})).items.map(p=>p.id),[b.id]);
+assert.deepEqual((await rpc(shop,"feed_list",{mineOnly:true})).items.map(p=>p.id),[c.id]);
 assert.ok(!JSON.stringify(list).includes("lat_cell"));
 await rpc(tech,"feed_like",{id:a.id,liked:true});
 await rpc(tech,"feed_comment",{id:a.id,body:"Tôi nhận được"});
