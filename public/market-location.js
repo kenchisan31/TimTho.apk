@@ -54,7 +54,7 @@ function marketMatchesCategory(w,category) {
 }
 function marketShopOptions(w) {
   const r=marketRanking?.byId.get(Number(w.id));
-  return { distanceKm:r?.distanceKm??null, sameCity:!!r?.sameCity, isNew:!!r?.isNew,
+  return { locationEstimated:!!r?.locationEstimated, distanceKm:r?.distanceKm??null, sameCity:!!r?.sameCity, isNew:!!r?.isNew,
     locationUnknown:!!marketRanking?.hasCoordinates && !!r && r.distanceKm==null };
 }
 function marketLocationBar() {
