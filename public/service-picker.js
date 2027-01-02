@@ -21,14 +21,39 @@
     "Thi công, lắp đặt điện": '<rect x="14" y="6" width="35" height="49" rx="5" fill="#79b6eb"/><path d="M20 15h23v14H20z" fill="#dcefff"/><path d="M22 37h6v10h-6zm13 0h6v10h-6z" fill="#ffbf55"/>',
     "Xử lý sự cố nước": '<path d="M9 25h29v-7h9v7h7v13H39v-5H9z" fill="#7bb9ed"/><path d="M24 18h15m-8 0v-6m16 31q-8 10 0 13 8-3 0-13" fill="#72baf2"/>',
     "Thiết bị vệ sinh": '<path d="M12 10h20v21H12z" fill="#9acbf2"/><path d="M15 31h39q0 13-15 15l3 9H22l4-10Q15 41 15 31z" fill="#d5edff"/>',
-    "Thi công, lắp đặt nước": '<rect x="12" y="10" width="32" height="36" rx="8" fill="#78b8ed"/><path d="M12 20h32m-32 15h32m-23 11v8h29V39h8" fill="none"/>'
+    "Thi công, lắp đặt nước": '<rect x="12" y="10" width="32" height="36" rx="8" fill="#78b8ed"/><path d="M12 20h32m-32 15h32m-23 11v8h29V39h8" fill="none"/>',
+    "Chống thấm trần – tường": '<path d="M7 13h35v39H7z" fill="#79b6eb"/><path d="M7 24h35M7 37h35m-24-24v11m13 0v13m-13 0v15" fill="none"/><path d="m49 19 10 6v12q0 10-10 15-10-5-10-15V25z" fill="#d8efff"/><path d="M49 28q-8 10 0 14 8-4 0-14" fill="#79b6eb"/><path d="M10 8h29" stroke="#ffbf55" stroke-width="4"/>'
   };
+  // Illustrations for individual jobs that have a recognizable tool or fitting.
+  const taskArt = [
+    [/ổ cắm/, '<rect x="10" y="9" width="42" height="45" rx="7" fill="#79b6eb"/><rect x="16" y="15" width="30" height="33" rx="5" fill="#d8efff"/><path d="M23 25v8m16-8v8m-8 4v5" fill="none" stroke-width="3.5"/>'],
+    [/công tắc/, '<rect x="11" y="8" width="41" height="46" rx="7" fill="#79b6eb"/><path d="m20 18 23-3v28l-23 4z" fill="#d8efff"/><path d="M31 21v9" stroke="#ffbf55" stroke-width="4"/>'],
+    [/quạt/, '<path d="M30 35v17m-13 3h27" fill="none" stroke-width="4"/><circle cx="30" cy="24" r="19" fill="#d8efff"/><path d="M30 24q-16-1-13-10 8-8 13 10m0 0q5-17 14-10 7 9-14 10m0 0q13 12 3 16-10 1-3-16" fill="#79b6eb"/><circle cx="30" cy="24" r="4" fill="#ffbf55"/>'],
+    [/đèn(?!g)|bóng đèn/, '<path d="M18 24a14 14 0 1 1 25 9q-6 6-7 12H24q-1-6-6-12a14 14 0 0 1 0-9" fill="#ffbf55"/><path d="M24 45h12v7H24zM26 55h8M30 17v15m-6-6 6 6 6-6" fill="#79b6eb"/>'],
+    [/tủ điện|hệ thống điện|an toàn điện/, '<rect x="12" y="6" width="38" height="49" rx="5" fill="#79b6eb"/><path d="M18 13h26v15H18z" fill="#d8efff"/><path d="M20 35h8v13h-8zm14 0h8v13h-8z" fill="#ffbf55"/><path d="M20 40h8m6 0h8"/>'],
+    [/thông tắc/, '<path d="M20 9h24v20q0 12-12 12H19q-8 0-8-8V20h9v13h12q5 0 5-6V9z" fill="#79b6eb"/><path d="M20 14h24M12 25h8" fill="none"/><path d="M22 48h26" stroke="#ffbf55" stroke-width="4"/>'],
+    [/bồn cầu/, '<path d="M12 8h19v23H12z" fill="#79b6eb"/><path d="M13 29h42q0 15-16 18l4 8H23l5-10q-14-4-15-16" fill="#d8efff"/><path d="M12 29h43"/>'],
+    [/vòi|van nước|ống nước/, '<path d="M6 25h29v-8h10v8h10v13H39v-5H6z" fill="#79b6eb"/><path d="M24 17h19m-9 0V9m-8 0h16" fill="none"/><path d="M48 42q-9 11 0 14 9-3 0-14" fill="#d8efff"/>'],
+    [/bơm nước/, '<rect x="7" y="19" width="35" height="28" rx="6" fill="#79b6eb"/><path d="M13 24v18m7-18v18m7-18v18M42 25h11v-9h6v17H42" fill="#d8efff"/><path d="M12 49h35" stroke-width="4"/>'],
+    [/khóa|tay nắm/, '<rect x="12" y="21" width="36" height="32" rx="6" fill="#79b6eb"/><path d="M20 21V15a10 10 0 0 1 20 0v6" fill="none" stroke-width="5"/><circle cx="30" cy="35" r="4" fill="#ffbf55"/><path d="M30 39v6"/>'],
+    [/ray cửa|bản lề|tay co/, '<path d="M7 14h21v35H7zM36 14h21v35H36z" fill="#79b6eb"/><rect x="26" y="9" width="12" height="45" rx="4" fill="#ffbf55"/><path d="M13 22h7m-7 18h7m23-18h7m-7 18h7"/>'],
+    [/logo|nhận diện|banner|poster|menu|catalogue/, '<rect x="6" y="8" width="50" height="36" rx="4" fill="#79b6eb"/><path d="M11 13h40v25H11z" fill="#d8efff"/><path d="m16 32 10-14 10 14m-15-5h10m7-8h9m-9 7h9" fill="none"/><path d="M25 44v8h-9v4h31v-4H36v-8" fill="#ffbf55"/>'],
+    [/in bạt|in decal|in uv|in tờ|in poster/, '<path d="M16 5h31v17H16zM12 40h40v16H12z" fill="#d8efff"/><rect x="6" y="19" width="51" height="25" rx="5" fill="#79b6eb"/><path d="M14 36h36v8H14z" fill="#d8efff"/><circle cx="47" cy="26" r="3" fill="#ffbf55"/>'],
+    [/hàn|cắt, chấn|gia công/, '<path d="m8 41 24-25 8 8-24 25z" fill="#79b6eb"/><path d="m31 16 7-7 10 9-8 7z" fill="#d8efff"/><path d="m45 26 11 8m-8-15 12 1m-16 11 3 12" stroke="#ffbf55" stroke-width="3"/>']
+  ];
+  let serial=0;
   function icon(name, action = "") {
-    const drawing = drawings[name] || '<circle cx="30" cy="30" r="19" fill="#8ac5f3"/>';
-    const mark = action ? '<circle cx="49" cy="48" r="12" fill="#ffbd55" stroke="#fff" stroke-width="2"/><path d="' +
-      (/vệ sinh|bảo dưỡng/i.test(action) ? 'M43 48l4 4 8-9' : /lắp|thay/i.test(action) ? 'M49 42v12m-6-6h12' : 'M43 54l12-12m-12 0 3 3') +
-      '" fill="none" stroke="#744907" stroke-width="3" stroke-linecap="round"/>' : '';
-    return '<svg viewBox="0 0 64 64" aria-hidden="true" class="sp-svg"><g stroke="#347bb6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">' + drawing + '</g>' + mark + '</svg>';
+    const id="sp-art-"+(++serial);
+    const drawing = (action&&taskArt.find(([re])=>re.test(action.toLocaleLowerCase("vi")))?.[1]) || drawings[name] ||
+      '<path d="M13 46 39 20a13 13 0 0 1 14-15l-9 10 7 7 9-10a13 13 0 0 1-17 15L19 53z" fill="#79b6eb"/>';
+    const art=drawing.replace(/fill="(?:#79b6eb|#77b8ef|#73b4eb|#8ac5f3|#80b9ed|#84b9ef|#72b3eb|#7bb9ed|#78b8ed)"/g,'fill="url(#'+id+'-body)"')
+      .replace(/fill="(?:#d8efff|#d9efff|#e0f2ff|#cce9ff|#dcefff|#d5edff|#9acbf2)"/g,'fill="url(#'+id+'-light)"');
+    const mark = action ? '<circle cx="54" cy="51" r="11" fill="#ffc45f" stroke="#fff" stroke-width="2"/><path d="' +
+      (/vệ sinh|bảo dưỡng|kiểm tra/i.test(action) ? 'M54 44v14m-7-7h14m-12-5 10 10m0-10-10 10' : /lắp|thay/i.test(action) ? 'M54 45v12m-6-6h12' : 'M49 56l8-8m-8-3 3 3') +
+      '" fill="none" stroke="#754707" stroke-width="2.4" stroke-linecap="round"/>' : '';
+    const tone=/nước|vệ sinh|vòi/i.test(name)?"water":/nhôm|kính|bản lề|cơ khí|lan can/i.test(name)?"metal":/quảng cáo|in ấn|thiết kế|LED/i.test(name)?"design":/điện/i.test(name)?"electric":"appliance";
+    const palette={water:["#b7f0f3","#56becb","#25869d","#246d82"],metal:["#cce2ef","#82a9c3","#497c9f","#365f7a"],design:["#dfd5ff","#a495e4","#7560bd","#58468e"],electric:["#ffe8ae","#edb64e","#cc8526","#96631f"],appliance:["#bce3ff","#75b8ef","#428dce","#286a9f"]}[tone];
+    return '<svg viewBox="0 0 70 66" aria-hidden="true" class="sp-svg sp-tone-'+tone+'"><defs><linearGradient id="'+id+'-body" x1="0" y1="0" x2="1" y2="1"><stop stop-color="'+palette[0]+'"/><stop offset=".55" stop-color="'+palette[1]+'"/><stop offset="1" stop-color="'+palette[2]+'"/></linearGradient><linearGradient id="'+id+'-light" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f4fbff"/><stop offset="1" stop-color="'+palette[0]+'"/></linearGradient></defs><ellipse cx="32" cy="59" rx="24" ry="3" fill="#274c70" opacity=".12"/><g stroke="'+palette[3]+'" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' + art + '</g>' + mark + '</svg>';
   }
   window.serviceIcon = icon;
   const fold = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().trim();

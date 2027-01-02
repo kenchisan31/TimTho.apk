@@ -590,3 +590,5 @@ body.hasbn #cd.mobile-chat-page{bottom:calc(72px + env(safe-area-inset-bottom,0p
 .shop-photo-select img{width:100%;height:100%;object-fit:cover;border-radius:6px}
 .shop-photo-select.selected{outline:2px solid #f5be47}
 .shop-photo-preview button:focus-visible,.shop-photo-dialog button:focus-visible{outline:3px solid #d9a41a;outline-offset:2px}
+.market-new-badge{display:inline-block;margin:0 0 8px;padding:3px 9px;border-radius:20px;background:#e1f5e9;color:#19633b;font-size:12px;font-weight:700}
+#market-location-status{display:inline-block;margin:3px 4px 6px 0}

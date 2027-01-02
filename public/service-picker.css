@@ -27,3 +27,29 @@
   .sp-picture { min-height:56px; }
   .sp-svg { width:40px; height:40px; }
 }
+/* Keep the illustration prominent at both touch and desktop sizes. */
+.sp-tile {
+  border:1px solid #d2e1ef;
+  background:#f7faff;
+  box-shadow:0 2px 5px #24486b0d;
+  transition:border-color .15s,box-shadow .15s,transform .15s;
+}
+.sp-tile:hover { border-color:#82add4; box-shadow:0 5px 12px #24486b20; }
+.sp-picture {
+  min-height:84px;
+  background:radial-gradient(ellipse at 50% 34%,#f3faff 0%,#d9eafd 75%);
+  border-bottom:1px solid #d3e3f3;
+}
+.sp-svg { width:64px; height:64px; filter:drop-shadow(0 2px 1px #25496b18); }
+.sp-picture:has(.sp-tone-water) { background:radial-gradient(ellipse at 50% 34%,#f0ffff,#d1edf0); }
+.sp-picture:has(.sp-tone-metal) { background:radial-gradient(ellipse at 50% 34%,#f5fbff,#dce8f1); }
+.sp-picture:has(.sp-tone-design) { background:radial-gradient(ellipse at 50% 34%,#fcf9ff,#e7def8); }
+.sp-picture:has(.sp-tone-electric) { background:radial-gradient(ellipse at 50% 34%,#fffaf0,#f6e7c6); }
+.sp-label { min-height:44px; }
+@media(max-width:480px) {
+  .sp-picture { min-height:68px; }
+  .sp-svg { width:52px; height:52px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .sp-tile { transition:none; }
+}

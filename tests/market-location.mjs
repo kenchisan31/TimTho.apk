@@ -40,4 +40,17 @@ const stored=(await db.query("select cv from workers where id=101")).rows[0];
 assert.equal(JSON.parse(stored.cv).shopLat,null);
 await rpc(owner,"market_location_save",{clear:true});
 assert.equal((await rpc(owner,"market_rank")).hasLocation,false);
+// New nearby shops should surface even when an older shop is closer.
+const shop4={};await rpc(shop4,"signup",{email:"s4@example.com",name:"s4",role:"sup",pw:"123456"});
+await shop(shop4,104,"Hà Nội",21.10,105.84);
+await db.query("update workers set created_at=$1 where id=101",[Date.now()-90*86400000]);
+await rpc(owner,"market_location_save",{lat:21.03,lng:105.84,city:"Hà Nội"});
+rank=await rpc(owner,"market_rank");
+assert.ok(rank.items.findIndex(x=>x.id===104)<rank.items.findIndex(x=>x.id===101));
+assert.equal(rank.items.find(x=>x.id===104).isNew,true);
+assert.equal(rank.items.find(x=>x.id===101).isNew,false);
+assert.equal(rank.area,"Hà Nội");
+await rpc(owner,"market_location_save",{clear:true});
+rank=await rpc(owner,"market_rank");
+assert.equal(rank.items[0].id,104);
 await db.close();console.log("OK vị trí Chợ, thứ tự, riêng tư và vị trí hồ sơ thợ");
