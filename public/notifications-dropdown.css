@@ -1,0 +1,72 @@
+/* Desktop web only. The notification page remains available on mobile. */
+@media (min-width:1024px) {
+  .tv-desktop-notifications #tv-nbtn {
+    width:48px;height:48px;background:var(--np-soft);color:var(--np-text);
+    transition:background .15s,color .15s;
+  }
+  .tv-desktop-notifications #tv-nbtn svg {width:30px;height:30px}
+  .tv-desktop-notifications #tv-nbtn:hover,
+  .tv-desktop-notifications #tv-nbtn[aria-expanded="true"] {background:var(--np-active);color:var(--np-text)}
+  .tv-desktop-notifications {
+    --np-bg:#fffefa;--np-text:#302a20;--np-line:#e3d8bd;--np-muted:#675a41;
+    --np-soft:#f2eddf;--np-active:#ead49a;--np-unread:#f7edcf;--np-hover:#f3eee1;
+  }
+  .tv-desktop-notifications #tv-nbadge {min-width:20px;height:20px;line-height:20px;font-size:12px;top:-2px;right:-2px}
+  .tv-desktop-notifications #tv-nbtn:focus-visible,
+  #tv-notify-panel :focus-visible {outline:2px solid #a77912;outline-offset:2px}
+  #tv-notify-panel {
+    position:fixed;z-index:1000;box-sizing:border-box;width:min(400px,calc(100vw - 24px));
+    display:flex;flex-direction:column;overflow:hidden;
+    background:var(--np-bg);color:var(--np-text);border:1px solid var(--np-line);border-radius:18px;
+    box-shadow:0 14px 42px #30251030,0 2px 8px #30251012;
+    font:14px/1.4 system-ui,sans-serif;
+  }
+  #tv-notify-panel[hidden] {display:none}
+  #tv-notify-panel .tv-np-head,
+  #tv-notify-panel .tv-np-tabs {display:flex;align-items:center;gap:8px;padding:12px 16px 0}
+  #tv-notify-panel .tv-np-head {justify-content:space-between}
+  #tv-notify-panel h2 {margin:0;font-size:22px;line-height:1.3;color:inherit}
+  #tv-notify-panel button {font:inherit;cursor:pointer}
+  #tv-notify-panel .tv-np-head button,
+  #tv-notify-panel .tv-np-tabs button {
+    border:0;border-radius:20px;padding:7px 12px;background:var(--np-soft);color:var(--np-muted);font-weight:600;
+  }
+  #tv-notify-panel .tv-np-tabs {padding-bottom:12px;border-bottom:1px solid #e8dfcc}
+  #tv-notify-panel .tv-np-tabs button[aria-pressed="true"] {background:var(--np-active);color:var(--np-text)}
+  #tv-notify-panel .tv-np-list {min-height:0;overflow:auto;overscroll-behavior:contain;padding:4px 8px 8px}
+  #tv-notify-panel h3 {font-size:14px;margin:12px 8px 5px;color:var(--np-muted)}
+  #tv-notify-panel .tv-np-row {
+    width:100%;display:flex;align-items:flex-start;gap:10px;text-align:left;
+    padding:10px 8px;border:0;border-radius:11px;background:transparent;color:inherit;
+  }
+  #tv-notify-panel .tv-np-row:hover {background:var(--np-hover)}
+  #tv-notify-panel .tv-np-row.is-unread {background:var(--np-unread)}
+  #tv-notify-panel .tv-np-row.is-unread:hover {background:var(--np-active)}
+  #tv-notify-panel .tv-np-avatar {
+    width:40px;height:40px;flex:0 0 40px;display:grid;place-items:center;
+    border-radius:50%;background:#eee1b9;font-size:20px;overflow:hidden;
+  }
+  #tv-notify-panel .tv-np-avatar img {width:100%;height:100%;object-fit:cover}
+  #tv-notify-panel .tv-np-copy {display:grid;gap:2px;min-width:0;flex:1;overflow-wrap:anywhere}
+  #tv-notify-panel .tv-np-copy span {color:var(--np-muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  #tv-notify-panel .tv-np-copy small {color:var(--np-muted);font-weight:600}
+  #tv-notify-panel .tv-np-dot {width:9px;height:9px;flex:0 0 9px;border-radius:50%;background:#ad7907;margin-top:8px}
+  #tv-notify-panel .tv-np-empty {padding:18px 10px;color:var(--np-muted);margin:0}
+  #tv-notify-panel .tv-np-footer {
+    flex:none;text-align:center;padding:11px 14px;border-top:1px solid #e8dfcc;
+    color:var(--np-muted);font-weight:700;text-decoration:none;
+  }
+  #tv-notify-panel .tv-np-footer:hover {background:var(--np-hover)}
+}
+@media (min-width:1024px) and (prefers-color-scheme:dark) {
+  :root:not([data-theme="light"]) .tv-desktop-notifications {
+    --np-bg:#27251f;--np-text:#f1eadb;--np-line:#4b4436;--np-muted:#c8bba2;
+    --np-soft:#383124;--np-active:#554522;--np-unread:#39311f;--np-hover:#393329;
+  }
+}
+@media (min-width:1024px) {
+  :root[data-theme="dark"] .tv-desktop-notifications {
+    --np-bg:#27251f;--np-text:#f1eadb;--np-line:#4b4436;--np-muted:#c8bba2;
+    --np-soft:#383124;--np-active:#554522;--np-unread:#39311f;--np-hover:#393329;
+  }
+}
