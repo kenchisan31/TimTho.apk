@@ -2,7 +2,7 @@
 // --apply writes only high-confidence building matches. Both require a configured API key.
 import fs from "node:fs";
 import { neon } from "@neondatabase/serverless";
-import { lookupShopAddress } from "../lib/shop-location.js";
+import { lookupShopAddress, uniqueExactShopPoint } from "../lib/shop-location.js";
 for (const file of [".env.local",".env"]) {
   if (!fs.existsSync(file)) continue;
   for (const line of fs.readFileSync(file,"utf8").split(/\r?\n/)) {
@@ -22,7 +22,7 @@ let matched=0,updated=0,failed=0;
 for (const r of candidates) {
   try {
     const result=await lookupShopAddress(r.addr,r.city);
-    const match=result.items.find(p=>p.exact);
+    const match=uniqueExactShopPoint(result.items);
     if (match) {
       matched++;
       if (apply) {

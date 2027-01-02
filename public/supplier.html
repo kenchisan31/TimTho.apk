@@ -20,7 +20,7 @@ $("#app").innerHTML=`<h1>${me?"Sửa gian hàng":"Mở gian hàng của bạn"}<
 <div class="cvb"><div class="cvs"><h3>Thông tin liên hệ</h3><div class="gr">${fh("Tỉnh/thành phố",cityInp("a3",m.city))}${fh("Số điện thoại",`<input id="tel" type="tel" value="${esc(m.phone||"")}">`)}${fld("Địa chỉ cụ thể (số nhà, đường, phường/xã…)",`<input id="a4" value="${esc(m.addr||"")}" style="grid-column:1/-1">`)}</div></div>
 <div class="cvs"><h3>Vị trí cửa hàng</h3><button type="button" class="btn g" id="shop-pin">📍 Đặt vị trí tại cửa hàng</button>
 <button type="button" class="btn g" id="shop-lookup">Tra từ địa chỉ đã nhập</button>
-<p class="mu">Khi lưu mà chưa có tọa độ, hệ thống có thể tra địa chỉ cửa hàng qua Geoapify nếu đã cấu hình. Bạn cũng có thể tra và chọn kết quả trước khi lưu.</p>
+<p class="mu">Nhập số nhà, đường, xã/phường và tỉnh/thành. Nếu đã cấu hình Geoapify, hệ thống sẽ tra địa chỉ cửa hàng khi bạn nhập xong. Hãy kiểm tra kết quả trước khi lưu. Không cần bật GPS.</p>
 <label>Hoặc dán liên kết ghim Google Maps / tọa độ<input id="shop-map-link" placeholder="https://maps.app.goo.gl/... hoặc 21.03,105.84"></label>
 <button type="button" class="btn g" id="shop-map-read">Đọc ghim bản đồ</button>
 <div class="mu">Mở đúng cửa hàng trên Google Maps rồi chọn Chia sẻ. Liên kết tìm kiếm địa chỉ đơn thuần chưa có tọa độ.</div>
@@ -31,17 +31,30 @@ $("#app").innerHTML=`<h1>${me?"Sửa gian hàng":"Mở gian hàng của bạn"}<
 $("#a2").value=m.cat;cityPickerInit("a3");phDraw();
 const pinStatus=$("#shop-pin-status"),results=$("#shop-lookup-results");
 pinStatus.textContent=shopLat!==null?"Đã lưu vị trí cửa hàng"+(shopLocationSource==="geoapify"?" (theo địa chỉ, ước tính).":"."):"Chưa có vị trí cửa hàng.";
-const setPoint=(p,source)=>{shopLat=p.lat;shopLng=p.lng;shopLocationSource=source;results.replaceChildren();pinStatus.textContent="Đã chọn vị trí"+(source==="geoapify"?" theo địa chỉ (ước tính)":"")+". Lưu thông tin để cập nhật."};
-const resetPoint=()=>{shopLat=null;shopLng=null;shopLocationSource="";results.replaceChildren();pinStatus.textContent="Địa chỉ đã thay đổi. Hãy chọn lại vị trí cửa hàng."};
+const setPoint=(p,source)=>{shopLat=p.lat;shopLng=p.lng;shopLocationSource=source;results.replaceChildren();pinStatus.textContent="Đã chọn vị trí"+(source==="geoapify"?" theo địa chỉ (ước tính)":"")+". Lưu thông tin để cập nhật.";
+const link=document.createElement("a");link.href="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(p.lat+","+p.lng);link.textContent="Kiểm tra vị trí trên bản đồ";link.target="_blank";link.rel="noopener";results.append(link)};
+const resetPoint=()=>{shopLat=null;shopLng=null;shopLocationSource="";lastLookup="";lookupVersion++;results.replaceChildren();pinStatus.textContent="Địa chỉ đã thay đổi. Hệ thống sẽ tra lại khi bạn nhập xong."};
 for(const id of ["a3","a4"]) {$("#"+id).addEventListener("input",resetPoint);$("#"+id).addEventListener("change",resetPoint)}
 $("#shop-pin").onclick=()=>{if(!navigator.geolocation){pinStatus.textContent="Thiết bị không hỗ trợ định vị.";return}pinStatus.textContent="Đang lấy vị trí…";navigator.geolocation.getCurrentPosition(p=>setPoint({lat:p.coords.latitude,lng:p.coords.longitude},"gps"),()=>{pinStatus.textContent="Chưa lấy được vị trí. Kiểm tra quyền vị trí rồi thử lại."},{enableHighAccuracy:true,timeout:15000})};
 $("#shop-map-read").onclick=async()=>{const link=$("#shop-map-link").value.trim();if(!link)return;pinStatus.textContent="Đang đọc ghim…";try{const p=await api("shop_map_point",{link});setPoint(p,"map_link")}catch(e){pinStatus.textContent=e.message||"Không đọc được ghim."}};
-$("#shop-lookup").onclick=async()=>{const address=$("#a4").value.trim(),city=normCity($("#a3").value.trim());results.replaceChildren();if(!address||!city){pinStatus.textContent="Hãy nhập địa chỉ và tỉnh/thành trước.";return}
-pinStatus.textContent="Đang tra địa chỉ…";try{const r=await api("shop_address_lookup",{address,city});if(!r.configured){pinStatus.textContent="Chưa cấu hình dịch vụ tra địa chỉ. Bạn có thể dán ghim Google Maps hoặc dùng GPS.";return}
-pinStatus.textContent=r.items.length?"Chọn kết quả đúng với cửa hàng trước khi lưu.":"Không tìm thấy địa chỉ phù hợp. Hãy dùng ghim Google Maps.";
-for(const p of r.items){const b=document.createElement("button");b.type="button";b.className="btn g";b.style.display="block";b.textContent=p.label+" · Dùng vị trí này";b.onclick=()=>setPoint(p,"geoapify");results.append(b)}
+let lastLookup="",lookupVersion=0,lookupTimer;
+const lookupAddress=async()=>{const address=$("#a4").value.trim(),city=normCity($("#a3").value.trim()),version=++lookupVersion;results.replaceChildren();if(!address||!city){pinStatus.textContent="Hãy nhập địa chỉ và tỉnh/thành trước.";return}
+lastLookup=JSON.stringify([address,city]);
+pinStatus.textContent="Đang tra địa chỉ…";try{const r=await api("shop_address_lookup",{address,city});
+if(version!==lookupVersion||address!==$("#a4").value.trim()||city!==normCity($("#a3").value.trim()))return;
+if(!r.configured){pinStatus.textContent="Dịch vụ tra địa chỉ chưa được cấu hình. Bạn có thể dán ghim Google Maps hoặc dùng GPS.";return}
+const exact=r.items.filter(p=>p.exact);
+if(exact.length===1 && shopLat===null){setPoint(exact[0],"geoapify");pinStatus.textContent="Đã tìm thấy: "+exact[0].label+". Hãy kiểm tra trên bản đồ trước khi lưu."}
+else pinStatus.textContent=r.items.length?"Chọn kết quả đúng với cửa hàng trước khi lưu.":"Không tìm thấy địa chỉ phù hợp. Hãy dùng ghim Google Maps.";
+for(const p of r.items){const row=document.createElement("div"),b=document.createElement("button"),link=document.createElement("a");b.type="button";b.className="btn g";b.textContent=p.label+" · Dùng vị trí này";b.onclick=()=>setPoint(p,"geoapify");link.href="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(p.lat+","+p.lng);link.textContent="Xem trên bản đồ";link.target="_blank";link.rel="noopener";row.append(b,link);results.append(row)}
 if(r.items.length){const credit=document.createElement("a");credit.href="https://www.geoapify.com/";credit.textContent="Dữ liệu vị trí từ Geoapify";credit.target="_blank";credit.rel="noopener";results.append(credit)}
-}catch(e){pinStatus.textContent=e.message||"Không tra được địa chỉ."}};
+}catch(e){if(version===lookupVersion)pinStatus.textContent=e.message||"Không tra được địa chỉ."}};
+$("#shop-lookup").onclick=lookupAddress;
+const scheduleLookup=()=>{clearTimeout(lookupTimer);lookupTimer=setTimeout(()=>{
+const address=$("#a4").value.trim(),city=normCity($("#a3").value.trim()),key=JSON.stringify([address,city]);
+if(shopLat===null && /^\d/.test(address) && address.length>=8 && cityOk(city) && key!==lastLookup)lookupAddress();
+},300)};
+for(const id of ["a3","a4"])$("#"+id).addEventListener("blur",scheduleLookup);
 $("#lg").onchange=e=>rd(e.target.files[0],d=>shrinkMax(d,480,s=>{photo=s;$("#pvw").innerHTML=logo()}));
 $("#sp").onchange=e=>{const fs=[...e.target.files].slice(0,Math.max(0,6-ph.length));if(e.target.files.length>fs.length)alert("Tối đa 6 ảnh.");fs.forEach(f=>rd(f,d=>shrinkMax(d,1280,s=>{if(ph.length<6){ph.push(s);phDraw()}})));e.target.value=""};
 const cc=$("#cc");if(cc)cc.onclick=()=>{edit=false;vShop()};

@@ -5,7 +5,9 @@ Liên kết tìm kiếm Google Maps chỉ chứa chữ không cung cấp tọa �
 
 Để tra địa chỉ tự động, đặt `GEOAPIFY_API_KEY` trong biến môi trường phía server của Vercel.
 Địa chỉ cửa hàng được gửi tới Geoapify khi tra cứu hoặc lưu hồ sơ chưa có tọa độ.
-Hệ thống chỉ tự lưu kết quả trùng số nhà và có độ tin cậy cao ở cấp tòa nhà.
+Hệ thống thử tên tỉnh hiện tại và một số tên cũ khi cần. Với đường Bùi Sỹ Tiêm ở Đông Hưng, hệ thống có thể tra thêm tên thị trấn và tỉnh Thái Bình trước sắp xếp.
+Hệ thống chỉ tự chọn một kết quả duy nhất khi số nhà, đường, địa phương phù hợp và có độ tin cậy cao ở cấp tòa nhà.
+Người bán có thể kiểm tra điểm trên bản đồ và chọn lại khi có nhiều kết quả.
 Kết quả khác cần chủ cửa hàng xác nhận. Khoảng cách từ địa chỉ được ghi là ước tính.
 
 Với các gian hàng đã có từ trước, có thể chạy `node scripts/backfill-shop-locations.mjs` để đếm số hồ sơ còn thiếu.
