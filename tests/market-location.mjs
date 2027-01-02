@@ -23,9 +23,9 @@ await rpc({}, "market_rank",{},401);
 await rpc(owner,"market_location_save",{lat:200,lng:1},400);
 await rpc(owner,"market_location_save",{lat:21.03,lng:105.84,city:"Hà Nội"});
 let rank=await rpc(owner,"market_rank");
-assert.deepEqual(rank.items.map(x=>x.id),[101,103,102]);
+assert.deepEqual(rank.items.map(x=>x.id),[101,102,103]);
 assert.equal(rank.items[0].distanceKm,0);
-assert.equal(rank.items[1].sameCity,true);
+assert.equal(rank.items[2].sameCity,true);
 assert.ok(!JSON.stringify(rank).includes("105.84"));
 assert.equal((await rpc(tech,"market_rank")).hasLocation,false);
 await rpc(tech,"worker_save",{w:{id:201,name:"Thợ",cat:"Điện dân dụng",city:"Đà Nẵng",cv:{
@@ -40,17 +40,23 @@ const stored=(await db.query("select cv from workers where id=101")).rows[0];
 assert.equal(JSON.parse(stored.cv).shopLat,null);
 await rpc(owner,"market_location_save",{clear:true});
 assert.equal((await rpc(owner,"market_rank")).hasLocation,false);
-// New nearby shops should surface even when an older shop is closer.
+// Distance takes priority over creation date.
 const shop4={};await rpc(shop4,"signup",{email:"s4@example.com",name:"s4",role:"sup",pw:"123456"});
 await shop(shop4,104,"Hà Nội",21.10,105.84);
 await db.query("update workers set created_at=$1 where id=101",[Date.now()-90*86400000]);
+await rpc(shop1,"worker_save",{w:{id:101,name:"Shop 101",cat:"Sắt thép",city:"Hà Nội",addr:"New address",cv:{shopLat:21.03,shopLng:105.84}},c:{phone:"0912345678"}});
 await rpc(owner,"market_location_save",{lat:21.03,lng:105.84,city:"Hà Nội"});
 rank=await rpc(owner,"market_rank");
-assert.ok(rank.items.findIndex(x=>x.id===104)<rank.items.findIndex(x=>x.id===101));
+assert.ok(rank.items.findIndex(x=>x.id===101)<rank.items.findIndex(x=>x.id===104));
 assert.equal(rank.items.find(x=>x.id===104).isNew,true);
 assert.equal(rank.items.find(x=>x.id===101).isNew,false);
 assert.equal(rank.area,"Hà Nội");
+assert.equal(rank.precise,true);
+await rpc(owner,"market_location_save",{lat:21.0341,lng:105.8441,city:"Hà Nội"});
+rank=await rpc(owner,"market_rank");
+assert.ok(rank.items.find(x=>x.id===101).distanceKm>0);
 await rpc(owner,"market_location_save",{clear:true});
 rank=await rpc(owner,"market_rank");
-assert.equal(rank.items[0].id,104);
+assert.equal(rank.hasLocation,false);
+assert.deepEqual(rank.items.map(x=>x.id),[101,102,103,104]);
 await db.close();console.log("OK vị trí Chợ, thứ tự, riêng tư và vị trí hồ sơ thợ");
