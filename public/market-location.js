@@ -4,7 +4,7 @@ let marketRevision=0, marketDraw=null, marketRadius="", marketAutoAttempted=fals
 async function loadMarketRanking(draw, force=false) {
   marketDraw=draw;
   await marketSave;
-  if (!force && marketRanking && Date.now()-marketRankTime < 30000) { draw(); return; }
+  if (!force && marketRanking && Date.now()-marketRankTime < 30000) { draw(); bindMarketLocation(draw); return; }
   const revision=marketRevision;
   if (!marketRankPending || marketRankPending.revision!==revision) {
     const promise=(async()=>{
@@ -26,7 +26,7 @@ async function loadMarketRanking(draw, force=false) {
   } finally {
     if(marketRankPending===pending)marketRankPending=null;
   }
-  if(revision===marketRevision&&marketRanking)draw();
+  if(revision===marketRevision&&marketRanking){draw();bindMarketLocation(draw);}
 }
 function rankedShops(shops) {
   if (!marketRanking) return shops;
@@ -58,7 +58,7 @@ function marketShopOptions(w) {
     locationUnknown:!!marketRanking?.hasCoordinates && !!r && r.distanceKm==null };
 }
 function marketLocationBar() {
-  return '<div class="mu" style="margin:8px 0"><span id="market-location-status">Đang kiểm tra vị trí…</span> <button type="button" class="btn g" id="market-location-change">Lấy vị trí hiện tại</button> <button type="button" class="btn g" id="market-pick-city">Chọn tỉnh/thành</button> <label>Trong bán kính <select id="market-radius"><option value="">Tất cả</option><option value="5">5 km</option><option value="10">10 km</option><option value="25">25 km</option><option value="50">50 km</option><option value="100">100 km</option></select></label> <button type="button" class="btn g" id="market-refresh">Làm mới</button></div>';
+  return '<div class="mu" style="margin:8px 0"><span id="market-location-status">Đang kiểm tra vị trí…</span> <button type="button" class="btn g" id="market-location-change">Lấy vị trí hiện tại</button> <label>Trong bán kính <select id="market-radius"><option value="">Tất cả</option><option value="5">5 km</option><option value="10">10 km</option><option value="25">25 km</option><option value="50">50 km</option><option value="100">100 km</option></select></label> <button type="button" class="btn g" id="market-refresh">Làm mới</button></div>';
 }
 function bindMarketLocation(draw) {
   const button=document.getElementById("market-location-change"), status=document.getElementById("market-location-status");
@@ -67,7 +67,7 @@ function bindMarketLocation(draw) {
     ?(marketRanking.area?"Khu vực: "+marketRanking.area+". ":"")+(marketRanking.hasCoordinates
       ? "Sắp xếp từ gần đến xa."+(marketRanking.precise?"":" Vị trí đã lưu còn gần đúng, hãy cập nhật để tính chính xác hơn.")
       : "Ưu tiên cùng tỉnh/thành. Lấy vị trí để tính khoảng cách.")
-    :"Chưa có vị trí. Hãy lấy vị trí để xem cửa hàng gần nhất.";
+    :"Chọn tỉnh/thành ở bộ lọc hoặc lấy vị trí hiện tại.";
   const radius=document.getElementById("market-radius");
   if(radius){
     radius.disabled=!marketRanking?.hasCoordinates;
@@ -75,13 +75,6 @@ function bindMarketLocation(draw) {
     radius.value=marketRadius;
     radius.onchange=()=>{marketRadius=radius.value;draw()};
   }
-  const city=document.getElementById("market-pick-city");
-  if(city)city.onclick=async()=>{
-    const value=await chooseMarketCity(marketRanking?.area||"");
-    if(!value)return;
-    if(await saveMarketArea({city:value}))await loadMarketRanking(draw,true);
-    else status.textContent="Chưa lưu được tỉnh/thành. Hãy thử lại.";
-  };
   const refresh=document.getElementById("market-refresh");
   if(refresh)refresh.onclick=()=>loadMarketRanking(draw,true);
   button.onclick=async()=>{
@@ -102,17 +95,18 @@ function bindMarketLocation(draw) {
     }).catch(()=>{});
   }
 }
-function chooseMarketCity(value) {
-  return new Promise(resolve=>{
-    const d=document.createElement("dialog");d.className="market-city-dialog";
-    d.innerHTML='<form method="dialog"><h2>Chọn tỉnh/thành tìm mua</h2><label>Tỉnh/thành <select required></select></label><div class="feed-actions"><button value="cancel" formnovalidate>Hủy</button><button value="save">Lưu</button></div></form>';
-    const select=d.querySelector("select");
-    select.add(new Option("Chọn tỉnh/thành",""));
-    for(const [name] of PROV)select.add(new Option(name,name));
-    select.value=normCity(value);
-    d.onclose=()=>{const result=d.returnValue==="save"?select.value:null;d.remove();resolve(result)};
-    document.body.append(d);d.showModal();
-  });
+// The province filter also supplies an approximate search area when GPS is unavailable.
+let marketCitySelection=0;
+async function selectMarketCity(value,draw) {
+  const selection=++marketCitySelection;
+  if(!value)return;
+  if(!marketRanking)await loadMarketRanking(draw);
+  if(selection!==marketCitySelection || !marketRanking || marketRanking.hasCoordinates)return;
+  if(await saveMarketArea({city:value}))await loadMarketRanking(draw,true);
+  else {
+    const status=document.getElementById("market-location-status");
+    if(status)status.textContent="Chưa lưu được tỉnh/thành. Hãy thử lại.";
+  }
 }
 function saveMarketArea(area) {
   marketRevision++;marketRankTime=0;marketRanking=null;
